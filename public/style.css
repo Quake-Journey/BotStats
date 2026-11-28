@@ -235,6 +235,11 @@ html[data-page=inner] #content{margin-top:16px}
 .profile-highlights{display:flex;align-items:flex-start;gap:28px;min-width:0}
 .profile-record{display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-variant-numeric:tabular-nums}
 .profile-record .label{font-size:18px;font-weight:600;line-height:1.3;color:var(--text)}
+.profile-winrates{display:flex;align-items:last baseline;gap:6px 16px}
+.max-skill-winrate{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.max-skill-winrate b{color:var(--text)}
+.profile-winrates .max-skill-winrate{display:inline-flex;flex-direction:column;gap:0;font-size:13px;line-height:1.25}
+.profile-winrates .max-skill-winrate b{font-size:24px}
 .profile-winrate{display:block;font-size:52px;font-weight:750;line-height:64px;letter-spacing:-.03em;white-space:nowrap}
 .profile-winrate small{font-size:.5em;line-height:1;letter-spacing:0}
 .profile-record.bot .profile-winrate{color:var(--bot-win)}
@@ -275,7 +280,7 @@ html:is([data-theme=dark],[data-theme=judgment]) #content .profile-heading .prof
   .profile-rating-score{grid-column:1;grid-row:3}
   .profile-rating-pending{grid-column:1;grid-row:4}
   .profile-record>.label{grid-column:2;grid-row:1}
-  .profile-winrate{grid-column:2;grid-row:2}
+  .profile-winrates{grid-column:2;grid-row:2}
   .profile-record-counts{grid-column:2;grid-row:3}
   .profile-highlights:not(:has(.profile-rating)) .profile-record>*{grid-column:1}
   .profile-rating-unranked{display:flex;align-items:center;min-height:64px}
@@ -292,7 +297,15 @@ html:is([data-theme=dark],[data-theme=judgment]) #content .profile-heading .prof
   :root .profile-heading.bot-profile-heading{grid-template-columns:auto minmax(0,max-content) auto}
   .profile-heading .profile-scope{display:none}
   .profile-highlights{display:contents}
-  .profile-record{display:none}
+  .profile-record{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+  .profile-record .label{font-size:13px}
+  .profile-record-counts{display:none}
+  .profile-winrates{align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+  .profile-winrate{font-size:20px;line-height:1.2}
+  .profile-winrate small{font-size:.75em}
+  .profile-winrates .max-skill-winrate{display:inline;font-size:12px}
+  .profile-winrates .max-skill-winrate b{font-size:14px}
+  .profile-mobile-kpis:has(>.kpi:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
   #content .profile-heading .profile-heading-name h1{font-size:28px;margin:4px 0}
   .profile-rating{padding-left:10px;gap:3px}
   .profile-rating .label{font-size:13px}

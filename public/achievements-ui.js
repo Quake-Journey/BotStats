@@ -26,7 +26,8 @@ function fitBadges(strip){
   const icons=[...strip.querySelectorAll('.achievement-mini')],more=strip.querySelector('.achievement-more');
   const css=getComputedStyle(strip),slot=parseFloat(css.getPropertyValue('--award-slot')),gap=parseFloat(css.columnGap)||0;
   const capacity=Math.max(0,Math.floor((strip.getBoundingClientRect().width+gap+.25)/(slot+gap)));
-  const count=icons.length<=5&&icons.length<=capacity?icons.length:Math.max(0,Math.min(5,capacity-1));
+  const limit=css.getPropertyValue('--award-limit').trim()==='none'?capacity:5;
+  const count=icons.length<=Math.min(limit,capacity)?icons.length:Math.max(0,Math.min(limit,capacity-1));
   icons.forEach((icon,i)=>{icon.hidden=i>=count;});
   more.hidden=count===icons.length;more.textContent=`+${icons.length-count}`;
 }

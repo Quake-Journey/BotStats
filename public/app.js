@@ -15,7 +15,7 @@ import {aboutPage} from './about.js';
 import {dynamicsPage,mountDynamics} from './dynamics-ui.js';
 import {winsWithHistory,overviewHistory} from './win-history.js';
 import {winBalance} from './win-balance.js';
-import {winCount,winConditionsColumn,completedWithDuration} from './count-context.js';
+import {winCount,winConditionsColumn,completedWithDuration,maxSkillWinRate} from './count-context.js';
 import {achievementBadges,achievementProfile,achievementsPage,achievementPage,mountAchievementBadges} from './achievements-ui.js';
 let awardCatalog={items:[]};
 import {completeScoreHistory,scoreAxis} from './score-history.js';
@@ -295,11 +295,11 @@ function profileScope(){
 function profileRecord(p,kind){
   if(!p)return '';
   const rate=p.winRate==null?'—':`${num(p.winRate,1)}<small>%</small>`;
-  return `<div class="profile-record ${kind}"><span class="label">${lang==='ru'?'Победы':'Wins'}</span><strong class="profile-winrate">${rate}</strong><div class="profile-record-counts"><span>${lang==='ru'?'Матчей':'Matches'}: <b>${num(p.matches)}</b></span><span aria-hidden="true">·</span><span>${lang==='ru'?'Побед':'Wins'}: <b>${num(p.wins)}</b></span></div></div>`;
+  return `<div class="profile-record ${kind}"><span class="label">${lang==='ru'?'Победы':'Wins'}</span><div class="profile-winrates"><strong class="profile-winrate">${rate}</strong>${maxSkillWinRate(p,lang)}</div><div class="profile-record-counts"><span>${lang==='ru'?'Матчей':'Matches'}: <b>${num(p.matches)}</b></span><span aria-hidden="true">·</span><span>${lang==='ru'?'Побед':'Wins'}: <b>${num(p.wins)}</b></span></div></div>`;
 }
 function profileKpis(p,kind){
   if(!overviewMobile.matches)return '';
-  const metrics=kind==='human'?[['victoryTotal',num(p.victoryPoints,2)],['averageTotal',num(p.performance?.value,2)+(p.performance?.provisional?` <small>${t('provisional')}</small>`:'')],['completedMatches',p.completedMatches],['forfeitRate',num(p.forfeitRate,2)+'%']]:[['points',pointNum(p.points)],['matchCount',p.matches],['winRate',num(p.winRate,1)+'%'],['wins',p.wins]];
+  const metrics=kind==='human'?[['victoryTotal',num(p.victoryPoints,2)],['averageTotal',num(p.performance?.value,2)+(p.performance?.provisional?` <small>${t('provisional')}</small>`:'')],['completedMatches',p.completedMatches],['forfeitRate',num(p.forfeitRate,2)+'%']]:[['points',pointNum(p.points)],['matchCount',p.matches],['wins',p.wins]];
   return `<div class="kpis profile-mobile-kpis">${metrics.map(([label,value])=>`<div class="kpi"><span class="label">${t(label)}</span><span class="value">${value}</span></div>`).join('')}</div>`;
 }
 function profileHeading(name,kind,standing,p){return `<div class="detail-top profile-heading${kind==='bot'?' bot-profile-heading':''}" data-podium="${standing.rank>=1&&standing.rank<=3?standing.rank:''}">${kind==='bot'?botAvatar(name,{size:'profile',eager:true}):''}<div class="profile-heading-name"><div class="eyebrow">${kind==='bot'?t('botType'):t('profile')}</div><h1 data-name="${esc(name)}" aria-label="${esc(name)}"><span class="profile-name-text">${esc(name)}</span></h1></div><div class="profile-highlights">${profileRating(standing,kind)}${profileRecord(p,kind)}</div><span class="subtle profile-scope">${profileScope()}</span></div>`;}

@@ -4,6 +4,7 @@ import {activateProgressSet} from './progress-achievements.js';
 import {buildDynamics} from './dynamics.js';
 import {buildChart,chartTypes,chartProjection,chartSelection,chartCacheKey,makeChartCache} from './charts.js';
 import {buildHome,homeProjection} from './home.js';
+import {playedAtMaxSkill} from './max-skill.js';
 import {buildBotVictims} from './bot-victims.js';
 import { ratingPolicy, matchPoints, victoryPoints, resultKnown, ratingDetails, botDifficulty, victoryDuration } from '../public/rating.js';
 import {humanPerformance} from '../public/performance-rating.js';
@@ -60,6 +61,7 @@ export function aggregateMatches(rows,includeMaps=true,asOf=new Date()){
     const known=resultKnown(m),dateMs=Date.parse(m.startedAt),dated=Number.isFinite(dateMs)?new Date(dateMs).toISOString():null;
     const duration=m.status==='completed'?victoryDuration(m):{known:false};
     const difficulty=known&&m.status==='completed'&&m.winnerIndex!==null?botDifficulty(m):null;
+    const maxSkill=known&&playedAtMaxSkill(m,difficulty);
     const botPing=m.participants.find(p=>p.isBot)?.ping,humanPing=m.participants.find(p=>!p.isBot)?.ping;
     if(duration.known){completedDurationSeconds+=duration.seconds;completedDurationMatches++;}
     if(known){finished++;if(m.winnerIndex!==null){
@@ -69,8 +71,9 @@ export function aggregateMatches(rows,includeMaps=true,asOf=new Date()){
     for(let i=0;i<m.participants.length;i++){
       const p=m.participants[i],name=p.isBot?p.profile:p.name,key=`${p.isBot}:${name}`;
       if(!p.isBot){if(!humanGames.has(key))humanGames.set(key,[]);humanGames.get(key).push(m);}
-      if(!players.has(key))players.set(key,{name,isBot:p.isBot,matches:0,finished:0,ratedMatches:0,wins:0,losses:0,draws:0,forfeits:0,forfeitWins:0,overtimeMatches:0,overtimeWins:0,overtimeLosses:0,overtimeForfeits:0,points:0,score:0,opponentScore:0,kills:0,deaths:0,damage:0,statsMatches:0,completedDurationSeconds:0,completedDurationMatches:0,winBotSkillTotal:0,winBotSkillMatches:0,winBotPingTotal:0,winBotPingMatches:0,winHumanPingTotal:0,winHumanPingMatches:0});
+      if(!players.has(key))players.set(key,{name,isBot:p.isBot,matches:0,finished:0,ratedMatches:0,wins:0,maxSkillMatches:0,maxSkillWins:0,losses:0,draws:0,forfeits:0,forfeitWins:0,overtimeMatches:0,overtimeWins:0,overtimeLosses:0,overtimeForfeits:0,points:0,score:0,opponentScore:0,kills:0,deaths:0,damage:0,statsMatches:0,completedDurationSeconds:0,completedDurationMatches:0,winBotSkillTotal:0,winBotSkillMatches:0,winBotPingTotal:0,winBotPingMatches:0,winHumanPingTotal:0,winHumanPingMatches:0});
       const r=players.get(key);r.matches++;r.score+=p.score;r.opponentScore+=m.participants[1-i].score;
+      if(maxSkill){r.maxSkillMatches++;if(m.winnerIndex===i)r.maxSkillWins++;}
       // Match dates follow the same start timestamp shown in the match list.
       if(dated&&(!r.lastGameAt||dated>r.lastGameAt||(dated===r.lastGameAt&&String(m.id||'')>String(r.lastGameMatchId||'')))){
         r.lastGameAt=dated;r.lastGameMatchId=m.id||null;

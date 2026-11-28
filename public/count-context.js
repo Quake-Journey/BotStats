@@ -1,5 +1,13 @@
 // Display context is independent of the existing numeric count sort keys.
 const number=(value,lang,digits=0)=>Number.isFinite(value)?new Intl.NumberFormat(lang,{maximumFractionDigits:digits}).format(value):'—';
+export function maxSkillWinRate(row,lang){
+  const ru=lang==='ru',matches=row.maxSkillMatches??0;
+  const label=row.isBot?(ru?'На макс. скилле':'At max skill'):(ru?'Против макс. скилла':'Vs. max skill');
+  const rate=matches?new Intl.NumberFormat(lang,{style:'percent',maximumFractionDigits:1}).format(row.maxSkillWins/matches):'—';
+  const sample=matches?`${number(row.maxSkillWins,lang)} / ${number(matches,lang)}`:(ru?'Нет подходящих матчей':'No eligible matches');
+  const detail=ru?'Максимальный скилл весь матч. Без Training, включая forfeit.':'Maximum skill throughout the match. Training excluded, forfeits included.';
+  return `<span class="max-skill-winrate" title="${detail} ${sample}"><span>${label}</span> <b>${rate}</b></span>`;
+}
 const duration=value=>{
   if(!Number.isFinite(value)||value<=0)return '—';
   const seconds=Math.round(value);

@@ -4,9 +4,11 @@
 
 .home-participant.human .home-person-wins b,.home-participant.human .home-person-winrate{color:var(--human-win)}
 .home-participant.bot .home-person-wins b,.home-participant.bot .home-person-winrate{color:var(--bot-win)}
+.home-person-rates{display:flex;align-items:baseline;justify-content:flex-end;flex-wrap:wrap;gap:2px 8px}
 .home-participant.human .home-person-name{color:var(--human-name)}
 html[data-theme=dark] .home-page,html[data-theme=judgment] .home-page{--home-card:#18222e;--home-border:#344456;--home-hover-border:#60758b}
 .home-participant{background:var(--home-card,var(--surface));border-color:var(--home-border,var(--border))}
+.home-page :is(.home-participant,.home-award)>.achievement-badges{--award-limit:none}
 .home-section-head{background:var(--surface);border-color:var(--border)}
 .home-participant .achievement-mini:not(:hover):not(:focus-visible){background:transparent}
 
