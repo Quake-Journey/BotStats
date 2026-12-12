@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pickupGroups,itemPickups,comparisonBar,participantColor} from '../public/match-items.js';
+test('HUD observations preserve unknowns and never add to final counts',()=>{
+  const m=game(null,{pickups:[{name:'Railgun',count:7}]});
+  m.participants[0].observedPickups=[{name:'Mega Health',count:2}];
+  m.participants[1].observedPickups=[{name:'Railgun',count:3}];
+  const rows=pickupGroups(m).flatMap(g=>g.items);
+  assert.deepEqual(rows.find(r=>r.name==='Railgun').counts,[null,7]);
+  assert.deepEqual(rows.find(r=>r.name==='Mega Health').counts,[2,0]);
+  assert.match(itemPickups(m),/По сообщениям о подборе/);
+  m.participants[0].recoveredPickupTable={pickups:[{name:'Mega Health',count:6}]};
+  assert.deepEqual(pickupGroups(m)[0].items[0].counts,[6,0]);
+});
 const game=(a,b)=>({statsFormat:'extended',participants:[{name:'Bot-X[200]',isBot:true,stats:a},{name:'Player',isBot:false,stats:b}]});
 test('pickups and map control render once, grouped by item type without summing their counts',()=>{
   const a={pickups:[{name:'Rockets',count:14},{name:'Combat Armor',count:11},{name:'Railgun',count:8},{name:'Health 25',count:3},{name:'Grenades',count:16}],control:[{name:'Mega Health',pickups:0},{name:'Combat Armor',pickups:11}]};

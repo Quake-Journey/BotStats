@@ -105,7 +105,9 @@ for(const [browserName,engine]of Object.entries({chromium,firefox,webkit})){
 }
 const currentHTML=await(await fetch(base)).text(),assetRoot=currentHTML.match(/\.\/assets\/[a-f0-9]{20}\//)[0].slice(2);
 for(const asset of ['',...['style.css','app.js','tables.js'].map(name=>assetRoot+name)]){
-  const response=await fetch(base+asset);assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-cache');report.cache[asset]='revalidate';
+  const response=await fetch(base+asset);assert.equal(response.status,200);
+  const expected=asset?'public, max-age=31536000, immutable':'no-cache';
+  assert.equal(response.headers.get('cache-control'),expected);report.cache[asset]=expected;
 }
 await writeFile(dir+'/ux-checks.json',JSON.stringify(report,null,2));
 console.log(JSON.stringify({layouts:report.layouts.length,records:report.records.length,sortClicks:report.sorting.length,cache:report.cache}));

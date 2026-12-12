@@ -38,7 +38,7 @@ Object.assign(dict.ru,{mainFilters:'Период, игрок, карта, бот
 Object.assign(dict.en,{mainFilters:'Period, player, map, bot and style'});
 Object.assign(dict.ru,{achievements:'Достижения',dynamics:'Динамика'});
 Object.assign(dict.en,{achievements:'Achievements',dynamics:'Trends'});
-const itemRu={'Body Armor':'Красная броня','Combat Armor':'Жёлтая броня','Jacket Armor':'Зелёная броня','Armor Shard':'Осколки брони','Mega Health':'Мега','Adrenaline':'Адреналин','Ammo Pack':'Рюкзак с патронами','Bandolier':'Патронташ','Health 25':'Аптечка +25','Health 10':'Аптечка +10','Stimpack':'Стимпак','Bullets':'Пули','Slugs':'Снаряды для рейла','Shells':'Дробь','Rockets':'Ракеты','Cells':'Ячейки','Grenades':'Гранаты','Blaster':'Бластер','S.Shotgun':'Супершотган','Super Shotgun':'Супершотган','Shotgun':'Шотган','Machinegun':'Пулемёт','M.Gun':'Пулемёт','C.Gun':'Чейнган','Chaingun':'Чейнган','G.Launch':'Гранатомёт','Grenade Launcher':'Гранатомёт','R.Launch':'Ракетница','Rocket Launcher':'Ракетница','H.Blaster':'Гипербластер','HyperBlaster':'Гипербластер','Railgun':'Рейлган','H.Grenade':'Ручные гранаты'};
+const itemRu={'Body Armor':'Красная броня','Combat Armor':'Жёлтая броня','Jacket Armor':'Зелёная броня','Armor Shard':'Осколки брони','Mega Health':'Мега','Adrenaline':'Адреналин','Ammo Pack':'Рюкзак с патронами','Bandolier':'Патронташ','Health':'Аптечка (размер неизвестен)','Health 25':'Аптечка +25','Health 10':'Аптечка +10','Stimpack':'Стимпак','Bullets':'Пули','Slugs':'Снаряды для рейла','Shells':'Дробь','Rockets':'Ракеты','Cells':'Ячейки','Grenades':'Гранаты','Blaster':'Бластер','S.Shotgun':'Супершотган','Super Shotgun':'Супершотган','Shotgun':'Шотган','Machinegun':'Пулемёт','M.Gun':'Пулемёт','C.Gun':'Чейнган','Chaingun':'Чейнган','G.Launch':'Гранатомёт','Grenade Launcher':'Гранатомёт','R.Launch':'Ракетница','Rocket Launcher':'Ракетница','H.Blaster':'Гипербластер','HyperBlaster':'Гипербластер','Railgun':'Рейлган','H.Grenade':'Ручные гранаты'};
 Object.assign(dict.ru,{forfeit:'Тех. поражение',rating:'Рейтинг',points:'Очки',pointsPerMatch:'Очков / матч',forfeits:'Тех. поражения',averageResult:'Средний счёт',difference:'Разница фрагов',averageDifference:'Средняя разница',averageKills:'Убийств / матч',averageDeaths:'Смертей / матч',averageKD:'Убийства − смерти / матч',mapLeaders:'Лидеры по картам',profile:'Профиль игрока',mapBreakdown:'Статистика по картам',recentMatches:'Последние матчи',technicalLoss:'Техническое поражение',ratingNote:'Рейтинг людей и ботов рассчитывается раздельно. Форфейт уже входит в общее число поражений. Очки за матч и процент побед считаются по играм с известным результатом.',meanNote:'Средний счёт и его разница учитывают все записи, включая счёт до прерывания. Средние убийства, смерти и урон — только матчи с полной серверной статистикой.'});
 Object.assign(dict.en,{rating:'Rating',points:'Points',pointsPerMatch:'Points / match',forfeits:'Forfeit losses',averageResult:'Average score',difference:'Frag difference',averageDifference:'Average difference',averageKills:'Kills / match',averageDeaths:'Deaths / match',averageKD:'Kills − deaths / match',mapLeaders:'Map leaders',profile:'Player profile',mapBreakdown:'Statistics by map',recentMatches:'Recent matches',technicalLoss:'Forfeit loss',ratingNote:'Human and bot ratings use separate policies. Forfeits are included in total losses. Points per match and win rate use matches with a known result.',meanNote:'Average score and score difference include all records, including scores before interruption. Average kills, deaths and damage use matches with full server statistics only.'});
 
@@ -141,10 +141,11 @@ Object.assign(dict.en,{victims:'Bot victims',victimsTitle:'Most frequent bot vic
 const qfields=['q','map','bot','style','skill','modVersion','status','from','to','period','overtime','page','sort_matches','dir_matches','sort_defeats','dir_defeats','sort_botdefeats','dir_botdefeats','sort_victims','dir_victims'];
 const routes=createNavigation({base,params,getPreferences:()=>({lang,theme})});
 const {url,link}=routes;
+dict.ru.pickups='Подборы';dict.en.pickups='Pickups';
 function writeLocation(mode='replace'){history[mode+'State'](null,'',url({}, {hash:location.hash}));routes.sync(document);}
 async function api(endpoint){const r=await fetch(base+'/api/'+endpoint);if(!r.ok)throw new Error(`HTTP ${r.status}`);return r.json();}
 function applyTheme(){document.documentElement.dataset.theme=theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):theme;try{localStorage.setItem('botstats.theme',theme);}catch(e){}syncJudgment();}
-function preferences(){serverMenu?.render();document.documentElement.lang=lang;document.title=(view==='about'?t('aboutRating')+' · ':view==='achievements'?t('achievements')+' · ':(view==='dynamics'||view==='charts')?t(view)+' · ':(defeatView()||view==='victims'||view==='players'||view==='bots'||view==='rating')?t(view)+' · ':'')+'BotStats · Q2PRO-X';routes.bind($('.brand'),{}, {home:true});routes.bind($('#about-link'),{view:'about',match:null,profile:null,kind:null,page:null});$('#about-link').setAttribute('aria-current',view==='about'?'page':'false');document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));$('#theme').value=theme;$('#language').value=lang;for(const o of $('#theme').options)o.textContent=({auto:'◐ ',dark:'☾ ',light:'☀ ',judgment:'◉ '}[o.value])+t(o.value);}
+function preferences(){serverMenu?.render();document.documentElement.lang=lang;document.title=(view==='about'?t('aboutRating')+' · ':view==='achievements'?t('achievements')+' · ':(view==='dynamics'||view==='charts'||view==='pickups')?t(view)+' · ':(defeatView()||view==='victims'||view==='players'||view==='bots'||view==='rating')?t(view)+' · ':'')+'BotStats · Q2PRO-X';routes.bind($('.brand'),{}, {home:true});routes.bind($('#about-link'),{view:'about',match:null,profile:null,kind:null,page:null});$('#about-link').setAttribute('aria-current',view==='about'?'page':'false');document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));$('#theme').value=theme;$('#language').value=lang;for(const o of $('#theme').options)o.textContent=({auto:'◐ ',dark:'☾ ',light:'☀ ',judgment:'◉ '}[o.value])+t(o.value);}
 $('#theme').onchange=e=>{theme=e.target.value;applyTheme();writeLocation();};
 $('#language').onchange=e=>{lang=e.target.value;try{localStorage.setItem('botstats.lang',lang);}catch(err){}writeLocation();preferences();render();};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(theme==='auto')applyTheme();});
@@ -157,12 +158,17 @@ function isHome(){return view==='home'&&!params.has('match')&&!params.has('profi
 function hero(){return `<section class="overview" aria-label="${t('overview')}"><div class="overview-fold"><div class="kpis" id="kpis"></div></div><div class="overview-fold"><div class="hero-card" id="latest"><div class="loading">${t('loading')}</div></div></div></section>`;}
 overviewMobile.addEventListener('change',()=>render());
 document.addEventListener('toggle',event=>{const info=event.target;if(!info.matches?.('.rating-explanation')||!info.isConnected)return;const value=info.open?'1':'0';if(params.get('ratingInfo')!==value){params.set('ratingInfo',value);writeLocation();}},true);
-function navigation(){return `<nav class="tabs" aria-label="${t('matches')}">${['home','rating','matches','online','players','bots','defeats','victims','botdefeats','dynamics','charts','achievements'].map(v=>`<a class="tab" data-view="${v}" ${link({view:v,match:null,profile:null,kind:null,achievement:null,awardPlayer:null,awardPage:null,page:null},v==='home'?{home:true}:{})} aria-current="${view===v?'page':'false'}" aria-selected="${view===v}">${t(v)}</a>`).join('')}</nav>`;}
-function badges(p){return achievementBadges(awardCatalog,p.isBot?(p.profile||p.name.replace(/(?:\[\d+\]|>\d+)$/,'')):p.name,{lang,link,kind:p.isBot?'bot':'human'});}
+function navigation(){return `<nav class="tabs" aria-label="${t('matches')}">${['home','rating','matches','online','players','bots','defeats','victims','botdefeats','dynamics','charts','pickups','achievements'].map(v=>`<a class="tab" data-view="${v}" ${link({view:v,match:null,profile:null,kind:null,achievement:null,awardPlayer:null,awardPage:null,page:null},v==='home'?{home:true}:{})} aria-current="${view===v?'page':'false'}" aria-selected="${view===v}">${t(v)}</a>`).join('')}</nav>`;}
+let deferBadges=false;
+function badges(p){
+  const name=p.isBot?(p.profile||p.name.replace(/(?:\[\d+\]|>\d+)$/,'')):p.name,kind=p.isBot?'bot':'human';
+  return deferBadges?`<template data-badge-name="${esc(name)}" data-kind="${kind}"></template>`
+    :achievementBadges(awardCatalog,name,{lang,link,kind});
+}
 function listShell(){
   const trend=view==='dynamics',graphs=view==='charts';
   const optional=trend?'':field('overtime','overtimeFilter',`<select id="f-overtime" name="overtime"><option value="">${t('all')}</option><option value="1">${t('overtimeOnly')}</option></select>`)+select('skill','skill',[...(facets.skills||[]),'variable']);
-  const status=trend||graphs||(view==='rating'&&rankingMode()==='forfeits')?'':field('status','status',`<select id="f-status" name="status"><option value="">${t('all')}</option>${['completed','forfeit','interrupted'].map(s=>`<option value="${s}">${t(s)}</option>`).join('')}</select>`);
+  const status=trend||graphs||view==='pickups'||(view==='rating'&&rankingMode()==='forfeits')?'':field('status','status',`<select id="f-status" name="status"><option value="">${t('all')}</option>${['completed','forfeit','interrupted'].map(s=>`<option value="${s}">${t(s)}</option>`).join('')}</select>`);
   const advancedKeys=trend?['modVersion','from','to']:['skill','modVersion','status','from','to','overtime'];
   const mobileFilters=overviewMobile.matches,activeFilters=qfields.filter(k=>params.get(k)&&!(k==='period'&&params.get(k)==='all')).length;
   const filterStart=mobileFilters?`<details class="mobile-filters" ${params.get('filterPanel')==='1'?'open':''}><summary>${lang==='ru'?'Фильтры':'Filters'}${activeFilters?` <b>· ${activeFilters}</b>`:''}</summary>`:'',filterEnd=mobileFilters?'</details>':'';
@@ -303,7 +309,7 @@ function profileKpis(p,kind){
   return `<div class="kpis profile-mobile-kpis">${metrics.map(([label,value])=>`<div class="kpi"><span class="label">${t(label)}</span><span class="value">${value}</span></div>`).join('')}</div>`;
 }
 function profileHeading(name,kind,standing,p){return `<div class="detail-top profile-heading${kind==='bot'?' bot-profile-heading':''}" data-podium="${standing.rank>=1&&standing.rank<=3?standing.rank:''}">${kind==='bot'?botAvatar(name,{size:'profile',eager:true}):''}<div class="profile-heading-name"><div class="eyebrow">${kind==='bot'?t('botType'):t('profile')}</div><h1 data-name="${esc(name)}" aria-label="${esc(name)}"><span class="profile-name-text">${esc(name)}</span></h1></div><div class="profile-highlights">${profileRating(standing,kind)}${profileRecord(p,kind)}</div><span class="subtle profile-scope">${profileScope()}</span></div>`;}
-async function profile(epoch){const name=params.get('profile'),kind=params.get('kind')==='bot'?'bot':'human',q=profileMatchQuery(params);const [s,r]=await Promise.all([api('summary?'+profileSummaryQuery(params)),api('matches?'+q)]),standing=profileStanding(s.players,name,kind),p=s.players.find(p=>p.name===name&&p.isBot===(kind==='bot'));if(epoch!==renderEpoch)return;if(!p){$('#content').innerHTML=`<a class="back" ${link({view:kind==='bot'?'bots':'players',profile:null,kind:null,profilePage:null})}>${kind==='bot'?(lang==='ru'?'← К списку ботов':'← Bot directory'):(lang==='ru'?'← К списку игроков':'← Player directory')}</a>${profileHeading(name,kind,standing,p)}${achievementProfile(awardCatalog,name,{lang,link,kind})}${profileControls()}<div class="empty">${t('empty')}</div>`;mountProfilePeriod();return;}const maps=s.byMap.filter(m=>m.players.some(p=>p.name===name&&p.isBot===(kind==='bot'))).map(m=>({map:m.map,...m.players.find(p=>p.name===name&&p.isBot===(kind==='bot'))}));$('#content').innerHTML=`<a class="back" ${link({view:kind==='bot'?'bots':'players',profile:null,kind:null,profilePage:null})}>${kind==='bot'?(lang==='ru'?'← К списку ботов':'← Bot directory'):(lang==='ru'?'← К списку игроков':'← Player directory')}</a>${profileHeading(name,kind,standing,p)}${achievementProfile(awardCatalog,name,{lang,link,kind})}${profileControls()}${profileKpis(p,kind)}<section class="panel"><h2>${t('profileSummary')}</h2>${rankTable([{...p,rank:standing.rank}],false,'profile')}${unscoredWarning([p])}<p class="sub">${ratingExplanation(kind==='bot')}${kind==='bot'?'<br>'+t('ratingNote'):''}</p><div class="kpis">${[['averageKills',p.averageKills],['averageDeaths',p.averageDeaths],['averageKD',p.averageKillDeathDifference],['averageDamage',p.averageDamage],['overtimeForfeits',p.overtimeForfeits]].map(([label,value])=>`<div class="kpi"><span class="label">${t(label)}</span><span class="value">${num(value,1)}</span></div>`).join('')}</div><p class="sub">${t('meanNote')}</p></section><section class="panel"><h2>${t('mapBreakdown')}</h2>${kind==='human'?profileVictories(maps):''}${rankTable(maps,true)}<h3>${t('averages')}</h3>${mapAverages(maps)}</section><section class="panel" id="profile-matches"><h2>${t('matches')} · ${num(r.total)}</h2>${matchHeaders()}${matchPagination(r,{lang,profile:true})}${r.items.map(matchRow).join('')}${matchPagination(r,{lang,profile:true})}</section>`;mountProfilePeriod();document.querySelectorAll('[data-profile-page]').forEach(button=>button.onclick=async()=>{params.set('profilePage',button.dataset.profilePage);writeLocation('push');await render();document.getElementById('profile-matches')?.scrollIntoView({block:'start'});});}
+async function profile(epoch){const name=params.get('profile'),kind=params.get('kind')==='bot'?'bot':'human',q=profileMatchQuery(params);const [s,r]=await Promise.all([api('summary?'+profileSummaryQuery(params)+'&'+new URLSearchParams({audience:kind,focus:name})),api('matches?shape=card&'+q),loadAwards()]),standing=profileStanding(s.players,name,kind),p=s.players.find(p=>p.name===name&&p.isBot===(kind==='bot'));if(epoch!==renderEpoch)return;if(!p){$('#content').innerHTML=`<a class="back" ${link({view:kind==='bot'?'bots':'players',profile:null,kind:null,profilePage:null})}>${kind==='bot'?(lang==='ru'?'← К списку ботов':'← Bot directory'):(lang==='ru'?'← К списку игроков':'← Player directory')}</a>${profileHeading(name,kind,standing,p)}${achievementProfile(awardCatalog,name,{lang,link,kind})}${profileControls()}<div class="empty">${t('empty')}</div>`;mountProfilePeriod();return;}const maps=s.byMap.filter(m=>m.players.some(p=>p.name===name&&p.isBot===(kind==='bot'))).map(m=>({map:m.map,...m.players.find(p=>p.name===name&&p.isBot===(kind==='bot'))}));$('#content').innerHTML=`<a class="back" ${link({view:kind==='bot'?'bots':'players',profile:null,kind:null,profilePage:null})}>${kind==='bot'?(lang==='ru'?'← К списку ботов':'← Bot directory'):(lang==='ru'?'← К списку игроков':'← Player directory')}</a>${profileHeading(name,kind,standing,p)}${achievementProfile(awardCatalog,name,{lang,link,kind})}${profileControls()}${profileKpis(p,kind)}<section class="panel"><h2>${t('profileSummary')}</h2>${rankTable([{...p,rank:standing.rank}],false,'profile')}${unscoredWarning([p])}<p class="sub">${ratingExplanation(kind==='bot')}${kind==='bot'?'<br>'+t('ratingNote'):''}</p><div class="kpis">${[['averageKills',p.averageKills],['averageDeaths',p.averageDeaths],['averageKD',p.averageKillDeathDifference],['averageDamage',p.averageDamage],['overtimeForfeits',p.overtimeForfeits]].map(([label,value])=>`<div class="kpi"><span class="label">${t(label)}</span><span class="value">${num(value,1)}</span></div>`).join('')}</div><p class="sub">${t('meanNote')}</p></section><section class="panel"><h2>${t('mapBreakdown')}</h2>${kind==='human'?profileVictories(maps):''}${rankTable(maps,true)}<h3>${t('averages')}</h3>${mapAverages(maps)}</section><section class="panel" id="profile-matches"><h2>${t('matches')} · ${num(r.total)}</h2>${matchHeaders()}${matchPagination(r,{lang,profile:true})}${r.items.map(matchRow).join('')}${matchPagination(r,{lang,profile:true})}</section>`;mountProfilePeriod();document.querySelectorAll('[data-profile-page]').forEach(button=>button.onclick=async()=>{params.set('profilePage',button.dataset.profilePage);writeLocation('push');await render();document.getElementById('profile-matches')?.scrollIntoView({block:'start'});});}
 function profileVictories(rows){
   const columns=[{key:'map',label:t('map'),text:true,value:r=>r.map},...['victoryPoints','completedMatches'].map(key=>({key,label:t(key),hint:key==='completedMatches'?t('noForfeit'):null,value:r=>r[key],render:r=>key==='completedMatches'?completedWithDuration(r,{lang}):num(r[key],2)}))];
   return `<h3>${t('victory')}</h3>`+renderTable('profile_victory_maps',columns,rows,{params,lang,defaultKey:'victoryPoints'})+`<h3>${t('average')}</h3>`;
@@ -368,7 +374,7 @@ async function changeSort(id,key,dir){
   if(id==='award_evidence')params.delete('awardPage');
   if(['matches','defeats','botdefeats'].includes(id)){params.delete('page');params.delete('profilePage');}
   writeLocation();const y=scrollY;
-  if(['matches','defeats','botdefeats','victims'].includes(id)&&!params.has('profile')&&!params.has('match'))await refresh();else await render();
+  if(['matches','defeats','botdefeats','victims','pickup_averages'].includes(id)&&!params.has('profile')&&!params.has('match'))await refresh();else await render();
   window.scrollTo(0,y);
   const focus=overviewMobile.matches?`[data-sort-select="${id}"]`:`[data-sort-table="${id}"][data-sort-key="${key}"]`;
   document.querySelector(focus)?.focus({preventScroll:true});
@@ -394,11 +400,56 @@ async function refreshDynamics(){
   }catch(e){if(request===requestId&&$('#results')){$('#results').innerHTML=`<div class="error">${t('error')} <button id="retry">${t('retry')}</button></div>`;$('#retry').onclick=refreshDynamics;}}
 }
 
-async function refresh(){const overviewEpoch=renderEpoch;await refreshOverview(overviewEpoch);if(overviewEpoch!==renderEpoch)return;syncJudgment();if(view==='charts')return refreshCharts();if(view==='dynamics')return refreshDynamics();const request=++requestId,q=new URLSearchParams();for(const k of qfields)if(params.has(k))q.set(k,params.get(k));if(view==='rating'&&rankingMode()==='forfeits')q.delete('status');if(view==='players')q.set('playerSearch','1');if(defeatView()){q.set(view==='botdefeats'?'botDefeats':'humanDefeats','1');q.set('sort_matches',params.get('sort_'+view)||'margin');q.set('dir_matches',params.get('dir_'+view)||'desc');}try{const [r,s,v]=await Promise.all([api('matches?'+q),api('summary?'+q),view==='victims'?api('victims?'+q):null]);if(request!==requestId||!$('#results'))return;$('#count').textContent=view==='players'?`${num(s.players.filter(p=>!p.isBot).length)} ${lang==='ru'?'участников':'players'}`:v?`${num(v.total)} ${t('pairs')}`:`${num(r.total)} ${t('results')}`;
-  $('#results').innerHTML=view==='players'?playersPage(s,{lang,params,link,badges}):view==='victims'?victimResults(v):defeatView()?defeatResults(r):view==='matches'?(r.items.length?`<div class="match-list">${matchHeaders()}${r.items.map(matchRow).join('')}</div>${matchPagination(r,{lang})}`:`<div class="empty">${t('empty')}</div>`):ratingLeaders(s);
-  document.querySelectorAll('button[data-page]').forEach(b=>b.onclick=()=>{params.set('page',b.dataset.page);writeLocation('push');refresh();});
-  mountAchievementBadges();
-}catch(e){if($('#results'))$('#results').innerHTML=`<div class="error">${t('error')} <button id="retry">${t('retry')}</button></div>`;if($('#retry'))$('#retry').onclick=refresh;}}
+async function refresh(prepare){
+  const epoch=renderEpoch;
+  syncJudgment();
+  if(view==='charts'||view==='dynamics'){
+    await prepare;if(epoch!==renderEpoch)return;
+    return view==='charts'?refreshCharts():refreshDynamics();
+  }
+  const request=++requestId,q=new URLSearchParams();
+  for(const k of qfields)if(params.has(k))q.set(k,params.get(k));
+  if(view==='rating'&&rankingMode()==='forfeits')q.delete('status');
+  if(view==='players')q.set('playerSearch','1');
+  if(defeatView()){
+    q.set(view==='botdefeats'?'botDefeats':'humanDefeats','1');
+    q.set('sort_matches',params.get('sort_'+view)||'margin');q.set('dir_matches',params.get('dir_'+view)||'desc');
+  }
+  const list=view==='matches'||defeatView(),victims=view==='victims';
+  let badgesReady=list&&overviewMobile.matches;
+  const awards=badgesReady||view==='pickups'?null:loadAwards().then(()=>{badgesReady=true;},error=>error);
+  try{
+    if(view==='pickups'){
+      const selected=new URLSearchParams();
+      for(const key of ['period','from','to','q','map','bot','style','skill','modVersion','overtime'])if(q.has(key))selected.set(key,q.get(key));
+      selected.set('audience',params.get('pickupAudience')==='bot'?'bot':'human');
+      const [data,{pickupAveragesPage}]=await Promise.all([sharedRead('pickup-averages?'+selected,20000),import('./pickup-averages-ui.js'),prepare]);
+      if(epoch!==renderEpoch||request!==requestId||!$('#results'))return;
+      $('#count').textContent=(lang==='ru'?'Участников: ':'Participants: ')+num(data.rows.length);
+      $('#results').innerHTML=pickupAveragesPage(data,{lang,params,link,item});return;
+    }
+    const [r,s,v]=await Promise.all([
+      list?api('matches?shape=card&'+q):null,
+      !list&&!victims?api('summary?'+q+'&audience='+(view==='bots'?'bot':'human')+(view==='players'?'&shape=directory':'')):null,
+      victims?api('victims?'+q):null,
+      prepare
+    ]);
+    if(epoch!==renderEpoch||request!==requestId||!$('#results'))return;
+    $('#count').textContent=view==='players'?`${num(s.players.filter(p=>!p.isBot).length)} ${lang==='ru'?'участников':'players'}`:v?`${num(v.total)} ${t('pairs')}`:`${num(r?r.total:s.matches)} ${t('results')}`;
+    deferBadges=!badgesReady;
+    try{
+      $('#results').innerHTML=view==='players'?playersPage(s,{lang,params,link,badges}):view==='victims'?victimResults(v):defeatView()?defeatResults(r):view==='matches'?(r.items.length?`<div class="match-list">${matchHeaders()}${r.items.map(matchRow).join('')}</div>${matchPagination(r,{lang})}`:`<div class="empty">${t('empty')}</div>`):ratingLeaders(s);
+    }finally{deferBadges=false;}
+    document.querySelectorAll('button[data-page]').forEach(b=>b.onclick=()=>{params.set('page',b.dataset.page);writeLocation('push');refresh();});
+    const awardError=await awards;
+    if(epoch!==renderEpoch||request!==requestId)return;
+    if(awardError)throw awardError;
+    for(const slot of document.querySelectorAll('#results template[data-badge-name]')){
+      slot.insertAdjacentHTML('beforebegin',achievementBadges(awardCatalog,slot.dataset.badgeName,{lang,link,kind:slot.dataset.kind}));
+      slot.remove();
+    }
+    mountAchievementBadges();
+}catch(e){if(epoch!==renderEpoch||request!==requestId)return;if(prepare||!$('#results'))throw e;$('#results').innerHTML=`<div class="error">${t('error')} <button id="retry">${t('retry')}</button></div>`;if($('#retry'))$('#retry').onclick=()=>refresh();}}
 function mountFilters(){for(const [selector,key] of [['.mobile-filters','filterPanel'],['.primary-filters','filters'],['.advanced','advanced']]){const section=$(selector);if(!section)continue;section.ontoggle=()=>{if(!section.isConnected)return;params.set(key,section.open?'1':'0');writeLocation();};}for(const k of qfields){const input=$('#f-'+k);if(input)input.value=params.get(k)||(k==='period'?'all':'');}let debounce;
   const submit=()=>{for(const [k,v]of new FormData($('#filters'))){if(v)params.set(k,v);else params.delete(k);}params.delete('page');if(view==='charts')resetChartSelection();const summary=$('.mobile-filters>summary');if(summary){const n=qfields.filter(k=>params.get(k)&&!(k==='period'&&params.get(k)==='all')).length;summary.textContent=(lang==='ru'?'Фильтры':'Filters')+(n?' · '+n:'');}writeLocation();refresh();};
   $('#filters').onsubmit=e=>{e.preventDefault();clearTimeout(debounce);submit();};$('#filters').onchange=e=>{if(e.target.id==='f-q')return;clearTimeout(debounce);if(e.target.id==='f-period'&&e.target.value!=='custom'){$('#f-from').value='';$('#f-to').value='';}if(e.target.id==='f-from'||e.target.id==='f-to')$('#f-period').value='custom';submit();};$('#f-q').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(submit,300);};
@@ -467,7 +518,7 @@ function forfeitContext(m){
   const reason=reasons[m.endReason]||(m.resultCorrection==='interrupted_as_forfeit'?(lang==='ru'?'Прерванная игра: forfeit по правилу BotStats':'Interrupted game: forfeit under BotStats rules'):null);
   return `<div class="warning forfeit-context">${reason?esc(reason)+'. ':''}${lang==='ru'?'Техническое поражение человека и победа бота независимо от счёта. Показан счёт до прерывания.':'The human forfeits and the bot wins regardless of the score. Scores are from before the interruption.'}</div>`;
 }
-async function detail(id,epoch){const m=await api('matches/'+encodeURIComponent(id));if(epoch!==renderEpoch)return;const [a,b]=m.participants;
+async function detail(id,epoch){const [m]=await Promise.all([api('matches/'+encodeURIComponent(id)),loadAwards()]);if(epoch!==renderEpoch)return;const [a,b]=m.participants;
   $('#content').innerHTML=`<a class="back" ${link({match:null})}>${t('back')}</a><div class="detail-top"><div><div class="eyebrow">${esc(m.map)} · ${resultBadge(m)}</div><h1>${t('match')} ${esc(date(m.startedAt))}</h1><div class="subtle">${m.modVersion?'OpenTDM-X Beta '+esc(m.modVersion):t('noVersion')} · ${lang==='ru'?'МСК':'MSK'}</div></div>${m.previewExample?'':`<a class="download" href="${base}/api/demos/${m.demo.sha256}">${t('download')}</a>`}</div><p class="subtle">${lang==='ru'?'Сервер':'Server'}: ${m.source?esc(m.source.name)+' · '+esc(m.source.address)+' ('+esc(m.source.access==='lan'?(lang==='ru'?'Локальная сеть / VPN':'Local network / VPN'):m.source.access==='private'?(lang==='ru'?'Закрытый доступ':'Private access'):(lang==='ru'?'Публичный доступ':'Public access'))+')':(lang==='ru'?'Источник не записан':'Source not recorded')}</p>${matchDurationBlock(m)}<section class="detail-score">${playerDetail(a,m)}${score(m)}${playerDetail(b,m)}</section>
   ${modesDetail(m,lang,link({view:'about',match:null,profile:null},{hash:'#modes'}))}${m.ratingExcluded?`<div class="warning">${t('opponentChanged')}</div>`:''}${m.overtime?`<div class="warning overtime-result">${t('overtimeResult')} · ${m.participants.map(p=>p.score).join(' : ')} · ${t(m.overtimeKind==='sudden_death'?'suddenDeath':'overtime')}</div>`:''}${forfeitContext(m)}${matchRatingAwards(m)}${botWinContext(m)}${botLossContext(m)}${durationAwardNote(m)}${difficultyNote(m)}${m.status==='interrupted'?`<div class="warning">${t('interruptedNote')}</div>`:''}${!m.statsComplete?`<div class="warning">${t('noStats')}</div>`:''}${!m.startObserved?`<div class="warning">${t('partial')}</div>`:''}${m.statsFormat==='legacy'?`<p class="footnote">${t('legacyStatsNote')}</p>`:''}
   <div class="detail-grid"><section class="panel"><h2>${t('scoreProgress')}</h2>${chart(m)}</section><section class="panel"><h2>${t('comparison')}</h2>${participantLegend(m.participants,lang)}${[['damage','damageDealt'],['received','damageReceived'],['kills','kills'],['deaths','deaths'],['suicides','suicides']].map(([label,k])=>compare(t(label),a.stats?.[k],b.stats?.[k],m.participants)).join('')}<p class="sub">${t('damageNote')}</p></section></div>
@@ -483,7 +534,21 @@ Object.assign(dict.en,{ratingNote:'A forfeit always means a human loss and a bot
 Object.assign(dict.ru,{online:'Онлайн'});Object.assign(dict.en,{online:'Online'});
 
 Object.assign(dict.ru,{charts:'Графики',judgment:'Судный день'});Object.assign(dict.en,{charts:'Charts',judgment:'Judgment Day'});
-let homeData=null,overviewCache=null,awardsCache=null,overviewRequest=0;
+let homeData=null;
+const sharedReads=new Map();
+function sharedRead(endpoint,ttl){
+  const cached=sharedReads.get(endpoint);
+  if(cached&&cached.until>Date.now())return cached.promise;
+  if(sharedReads.size>=12)sharedReads.delete(sharedReads.keys().next().value);
+  const entry={until:Date.now()+ttl};
+  entry.promise=api(endpoint).catch(error=>{
+    if(sharedReads.get(endpoint)===entry)sharedReads.delete(endpoint);
+    throw error;
+  });
+  sharedReads.set(endpoint,entry);
+  return entry.promise;
+}
+async function loadAwards(){awardCatalog=await sharedRead('achievements',30000);}
 const overviewKeys=['q','map','bot','style','skill','modVersion','status','from','to','period','overtime'];
 function overviewQuery(){const q=new URLSearchParams();for(const k of overviewKeys)if(params.has(k))q.set(k,params.get(k));return q;}
 function mountSharedShell(){
@@ -494,17 +559,13 @@ function mountSharedShell(){
 
 }
 async function refreshOverview(epoch){
-  const serial=++overviewRequest,q=overviewQuery(),key=q.toString(),now=Date.now();
-  const [data,awards]=await Promise.all([
-    overviewCache?.key===key&&now-overviewCache.at<20000?overviewCache.data:api('home?'+q),
-    awardsCache&&now-awardsCache.at<30000?awardsCache.data:api('achievements')
-  ]);
-  if(epoch!==renderEpoch||serial!==overviewRequest)return;
-  overviewCache={key,data,at:now};awardsCache={data:awards,at:now};homeData=data;awardCatalog=awards;
+  const [data]=await Promise.all([sharedRead('home?'+overviewQuery(),20000),loadAwards()]);
+  if(epoch!==renderEpoch)return;
+  homeData=data;
   $('#kpis').innerHTML=kpis(data);
   const latest=data.latest;
   $('#latest').innerHTML=latest&&overviewMobile.matches?compactLatest(latest):latest?`<div class="mini-label latest-heading"><span>${t('latest')}</span><span class="latest-result">${resultBadge(latest)}</span><span class="latest-map">${esc(latest.map)}</span></div><div class="latest-match"><div class="hero-score">${person(latest.participants[0],latest)}<a class="score-link" ${link({match:latest.id})} aria-label="${t('details')}">${score(latest)}</a>${person(latest.participants[1],latest)}</div><div class="mini-label"><span>${esc(date(latest.startedAt))}</span>${modeBadges(latest,lang)}</div></div>`:`<p>${t('empty')}</p>`;
-  mountAchievementBadges();syncJudgment();
+
 }
 let homeCleanup=()=>{};
 async function showHome(epoch){
@@ -516,7 +577,11 @@ async function showHome(epoch){
 let themeModule=null;
 function syncJudgment(){
   if(theme!=='judgment'){themeModule?.clearJudgment();return;}
-  import('./judgment-theme.js').then(module=>{themeModule=module;if(theme==='judgment')module.updateJudgment({base,params,summary:homeData});});
+  const key=overviewQuery().toString();
+  Promise.all([import('./judgment-theme.js'),sharedRead('home?'+key,20000)]).then(([module,summary])=>{
+    themeModule=module;
+    if(theme==='judgment'&&overviewQuery().toString()===key)module.updateJudgment({base,params,summary});
+  }).catch(()=>{});
 }
 let chartsCleanup=()=>{},chartsAbort=null,chartsRequest=0,chartsModule=null,chartLast=null;
 const chartQueryKeys=['period','from','to','q','map','bot','style','skill','modVersion','overtime','chartResults'];
@@ -544,8 +609,8 @@ async function refreshCharts(){
     });
     if(params.has('bucket')&&type!=='items'){
       const area=$('#chart-drilldown');area.textContent=lang==='ru'?'Загрузка матчей…':'Loading games…';
-      const selection=new URLSearchParams(q);for(const k of ['bucket','bucketFrom','bucketTo','chartOutcome','chartPage'])if(params.has(k))selection.set(k,params.get(k));
-      const response=await fetch(base+'/api/chart-matches/'+type+'?'+selection,{signal});if(!response.ok)throw new Error('Selection unavailable');const games=await response.json();
+      const selection=new URLSearchParams(q);selection.set('shape','card');for(const k of ['bucket','bucketFrom','bucketTo','chartOutcome','chartPage'])if(params.has(k))selection.set(k,params.get(k));
+      const response=await fetch(base+'/api/chart-matches/'+type+'?'+selection,{signal});if(!response.ok)throw new Error('Selection unavailable');const [games]=await Promise.all([response.json(),overviewMobile.matches?null:loadAwards()]);
       if(serial!==chartsRequest||!area.isConnected)return;
       area.innerHTML=`<div class="chart-drill-title"><h3>${lang==='ru'?'Матчи выбранной группы':'Selected games'} · ${games.total}</h3><button id="chart-clear">${lang==='ru'?'Закрыть':'Close'}</button></div><div class="chart-drill-list">${games.items.length?games.items.map(matchRow).join(''):`<p class="empty">${t('empty')}</p>`}</div>${games.pages>1?`<div class="chart-drill-pager"><button data-chart-page="${games.page-1}" ${games.page<=1?'disabled':''}>←</button><span>${games.page} / ${games.pages}</span><button data-chart-page="${games.page+1}" ${games.page>=games.pages?'disabled':''}>→</button></div>`:''}`;
       $('#chart-clear').onclick=()=>{resetChartSelection();writeLocation();refreshCharts();};
@@ -568,15 +633,18 @@ async function render(){
   homeCleanup();homeCleanup=()=>{};
   const epoch=++renderEpoch;requestId++;preferences();$('#content').setAttribute('aria-busy','true');
   try{
-    mountSharedShell();await refreshOverview(epoch);if(epoch!==renderEpoch)return;
+    mountSharedShell();syncJudgment();
     if(view==='about'){$('#content').innerHTML=aboutPage(lang,link({view:null,match:null,profile:null,kind:null,page:null}));if(location.hash)document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();return;}
     if(view==='online'&&!params.has('match')&&!params.has('profile')){document.title=t('online')+' · BotStats · Q2PRO-X';$('#content').innerHTML=onlinePage(lang,'');onlineCleanup=mountOnline($('#content'),{base,lang,params,onState:(key,value)=>{if(value===null)params.delete(key);else params.set(key,value);writeLocation();}});return;}
-    if(isHome()){await showHome(epoch);return;}
+    if(isHome()){await refreshOverview(epoch);if(epoch===renderEpoch)await showHome(epoch);return;}
     if(view==='achievements'&&!params.has('match')&&!params.has('profile')){await showAchievements(epoch);return;}
     if(params.has('profile')&&!params.has('match')){await profile(epoch);if(epoch===renderEpoch&&location.hash==='#profile-achievements')document.getElementById('profile-achievements')?.scrollIntoView();return;}
     if(params.has('match')){await detail(params.get('match'),epoch);return;}
-    const nextFacets=await api('facets');if(epoch!==renderEpoch)return;facets=nextFacets;
-    $('#content').innerHTML=listShell();mountFilters();await refresh();
+    const prepare=sharedRead('facets',20000).then(data=>{
+      if(epoch!==renderEpoch)return;
+      facets=data;$('#content').innerHTML=listShell();mountFilters();
+    });
+    await refresh(prepare);
   }catch(e){if(epoch===renderEpoch){$('#content').innerHTML=`<div class="error">${t('error')}<br><button id="retry">${t('retry')}</button></div>`;$('#retry').onclick=render;}}
   finally{if(epoch===renderEpoch){mountAchievementBadges();profileAwardCleanup=mountProfileAwardMotion($('#content'));$('#content').setAttribute('aria-busy','false');}}
 }
@@ -587,8 +655,8 @@ document.addEventListener('click',e=>{
 let achievementSearchTimer;
 async function showAchievements(epoch){
   const id=params.get('achievement');let body;
-  if(id){let value;try{value=await api('achievements/'+encodeURIComponent(id)+'?'+new URLSearchParams({player:params.get('awardPlayer')||'',page:params.get('awardPage')||'1',sort_award_evidence:params.get('sort_award_evidence')||'date',dir_award_evidence:params.get('dir_award_evidence')||'asc',lang}));}catch(e){if(e.message!=='HTTP 404')throw e;value=null;}if(epoch!==renderEpoch)return;body=achievementPage(value,{lang,link,params,renderMatch:evidenceMatchRow});if(value)document.title=value.name[lang]+' · BotStats';}
-  else body=achievementsPage(awardCatalog,{lang,link,params});
+  if(id){let value;try{[value]=await Promise.all([api('achievements/'+encodeURIComponent(id)+'?'+new URLSearchParams({player:params.get('awardPlayer')||'',page:params.get('awardPage')||'1',sort_award_evidence:params.get('sort_award_evidence')||'date',dir_award_evidence:params.get('dir_award_evidence')||'asc',lang})),loadAwards()]);}catch(e){if(e.message!=='HTTP 404')throw e;value=null;}if(epoch!==renderEpoch)return;body=achievementPage(value,{lang,link,params,renderMatch:evidenceMatchRow});if(value)document.title=value.name[lang]+' · BotStats';}
+  else {await loadAwards();if(epoch!==renderEpoch)return;body=achievementsPage(awardCatalog,{lang,link,params});}
   $('#content').innerHTML=`<section class="workspace achievements-workspace">${body}</section>`;
   const input=$('#achievement-search');if(input)input.oninput=()=>{clearTimeout(achievementSearchTimer);achievementSearchTimer=setTimeout(async()=>{const value=input.value,position=input.selectionStart;if(value)params.set('achievementSearch',value);else params.delete('achievementSearch');writeLocation();await render();const next=$('#achievement-search');if(next){next.focus({preventScroll:true});if(position!==null)next.setSelectionRange(position,position);}},250);};
 }

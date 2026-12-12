@@ -35,10 +35,24 @@ export async function sendManifest(config,file,manifest){
   r=await fetch(`${base}/api/ingest/manifests`,{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({...manifest,...(config.serverId?{sourceServerId:config.serverId}:{})}),signal:AbortSignal.timeout(30000),redirect:'error'});
   if(!r.ok){await r.body?.cancel();throw new Error(`Manifest HTTP ${r.status}`);}return r.json();
 }
+async function alreadyHasPickupTables(queue,entry){
+  if(!entry.done||!['0.3.0','0.3.1'].includes(entry.version)||!/^[a-f0-9]{64}$/.test(entry.sha256))return false;
+  try{
+    const saved=JSON.parse(await readFile(path.join(queue,entry.sha256+'.json'),'utf8'));
+    if(saved.demo?.sha256!==entry.sha256||saved.parserVersion!==entry.version||!saved.matches?.length)return false;
+    return saved.matches.every(m=>{
+      // 0.3.1 also fixed mid-game timelimit changes. Preserve that migration.
+      if(entry.version==='0.3.0'&&m.status==='completed'&&m.startObserved&&
+        (!Number.isFinite(m.durationSeconds)||!Number.isFinite(m.timelineDurationMs)||Math.abs(m.durationSeconds*1000-m.timelineDurationMs)>1000))return false;
+      return m.participants?.length===2&&m.participants.every(p=>Array.isArray(p.stats?.pickups));
+    });
+  }catch(e){if(e.code==='ENOENT'||e instanceof SyntaxError)return false;throw e;}
+}
 export async function runOnce(config,{force=false}={}){
   const queue=path.resolve(root,config.queueDir||'data/queue');await mkdir(queue,{recursive:true});
   const stateFile=path.join(queue,'state.json');let state=JSON.parse(await readFile(stateFile,'utf8').catch(e=>{if(e.code==='ENOENT')return '{}';throw e;}));
   const summary={imported:0,skipped:0,ignored:0,pending:0,errors:[]};
+  let migrated=false;
   for(const file of await files(config.sourceDir,(dir,e)=>reportError(summary,dir,e))){
     let info;
     try{info=await stat(file);}
@@ -57,6 +71,10 @@ export async function runOnce(config,{force=false}={}){
     if(!force&&prev?.size===info.size&&prev?.mtimeMs===info.mtimeMs&&prev?.version===PARSER_VERSION&&(prev?.ignored||prev?.pending)){if(prev.ignored)summary.ignored++;else summary.pending++;continue;}
     if(!force&&prev?.size===info.size&&prev?.mtimeMs===info.mtimeMs&&prev?.nextRetryAt>Date.now()){summary.pending++;continue;}
     try{
+      if(!force&&prev?.size===info.size&&prev.mtimeMs===info.mtimeMs&&await alreadyHasPickupTables(queue,prev)){
+        state[key]={...prev,version:PARSER_VERSION};
+        migrated=true;summary.skipped++;continue;
+      }
       const manifest=await parseMvd(file,config.decoder,config);
       await atomicJson(path.join(queue,manifest.demo.sha256+'.json'),manifest);
       const ack=await sendManifest(config,file,manifest);
@@ -71,6 +89,7 @@ export async function runOnce(config,{force=false}={}){
     }
     await atomicJson(stateFile,state);
   }
+  if(migrated)await atomicJson(stateFile,state);
   return summary;
 }
 const entryScript=process.env.pm_exec_path||process.argv[1];

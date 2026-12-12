@@ -17,6 +17,29 @@ function scene(){
   frame(0,'David-X[200]');return {c,event,frame};
 }
 const meta={sha256:'a'.repeat(64),originalName:'2026-10-22_10-00-00_q2duel5_David-X[200]-vs-q-default.mvd2',recordedAt:'2026-10-22T10:00:00+03:00'};
+test('HUD pickups use live edges, active participants and individual match boundaries',()=>{
+  const {c,event,frame}=scene();
+  event('segment_start',{items_base:1056});
+  for(const [index,text] of [[1058,'Railgun'],[1060,'Health'],[1314,'observer\\male/grunt']])event('configstring',{index,text});
+  function hud(time_ms,slot,pick,health=100,spectator=0){
+    const stats=Array(32).fill(0);
+    Object.assign(stats,{1:health,8:pick,17:spectator,18:1568,19:1569,22:1572,26:1574});
+    event('player_state',{time_ms,slot,stats});
+  }
+  hud(1,1,0);hud(5,1,1058);hud(10,1,1058);hud(15,1,0);hud(20,1,1058);
+  hud(25,1,1060,195);hud(30,0,1058,100,1);hud(35,2,0);hud(40,2,1058);
+  event('print',{time_ms:60,level:2,text:'Game paused\n'});hud(65,1,1058);
+  event('print',{time_ms:80,level:2,text:'Fight!\n'});hud(90,1,1058);
+  event('print',{time_ms:100,level:2,text:'Restarting the match...\n'});
+  event('print',{time_ms:180,level:2,text:'Fight!\n'});hud(180,1,1058);hud(181,1,0);hud(182,1,1058);
+  frame(200,'David-X[200]',[2,1]);
+  event('print',{time_ms:300,level:2,text:'David-X[200] wins, 2 to 1.\n'});
+  const games=summarize(c,meta).matches;
+  assert.equal(games.length,2);
+  assert.deepEqual(games.map(m=>m.participants[1].observedPickups),[
+    [{name:'Railgun',count:2},{name:'Mega Health',count:1}],[{name:'Railgun',count:1}]]);
+  assert.ok(games.every(m=>!m.participants[0].observedPickups&&!m.statsComplete));
+});
 test('current and legacy recording names supply calendar dates for filters',()=>{
   assert.equal(recordingDateFromName(meta.originalName),'2026-10-22T10:00:00+03:00');
   assert.equal(recordingDateFromName('2026-10-03-23.23-q2duel5.mvd2'),'2026-10-03T23:23:00+03:00');

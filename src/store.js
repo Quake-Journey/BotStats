@@ -6,11 +6,13 @@ import {buildChart,chartTypes,chartProjection,chartSelection,chartCacheKey,makeC
 import {buildHome,homeProjection} from './home.js';
 import {playedAtMaxSkill} from './max-skill.js';
 import {buildBotVictims} from './bot-victims.js';
+import {pickupAverages} from './pickup-averages.js';
 import { ratingPolicy, matchPoints, victoryPoints, resultKnown, ratingDetails, botDifficulty, victoryDuration } from '../public/rating.js';
 import {humanPerformance} from '../public/performance-rating.js';
 import {normalizeMatchResult} from '../public/match-result.js';
 import {matchResultStages} from './match-results.js';
 import {matchDurationStages} from './match-duration.js';
+import {openMatchCatalog,dateOrder,listCollation} from './match-catalog.js';
 
 const escapeRegex=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const botFirst={$arrayElemAt:['$participants.isBot',0]};
@@ -145,23 +147,74 @@ export function matchSortStages(query) {
   const direction=query.dir_matches==='asc'?1:-1;
   return [{$set:{sortValue:values[key],sortTie:key==='score'?{$arrayElemAt:['$participants.score',1]}:'$startedAt'}},{$set:{sortMissing:{$cond:[{$eq:[{$ifNull:['$sortValue',null]},null]},1,0]}}},{$sort:{sortMissing:1,sortValue:direction,sortTie:direction,id:1}}];
 }
+const participantFields=['name','profile','metadataProfile','isBot','score','skill','skillVariable','skillTimeline','style','styleVariable','styleTimeline'];
+const fields=names=>Object.fromEntries(names.map(name=>[name,1]));
+const listFields=fields(['id','map','startedAt','status','winnerIndex','forfeitBy','modVersion','durationSeconds','recordedSeconds','ratingExcluded','startObserved','timelineDurationMs','overtime','overtimeKind',
+  ...participantFields.map(k=>'participants.'+k),
+  ...['training','hardcore'].flatMap(mode=>['initial','changed','variable','final'].map(k=>'modes.'+mode+'.'+k))]);
+const summaryFields={...listFields,statsComplete:1,'participants.ping.averageMs':1,'participants.ping.samples':1,
+  'participants.stats.kills':1,'participants.stats.deaths':1,'participants.stats.damageDealt':1};
+const facetFields=fields(['map','modVersion',...['isBot','profile','style','skill','styleTimeline.value','skillTimeline.value'].map(k=>'participants.'+k)]);
+const card=m=>({...m,rating:{difficulty:{averageSkill:botDifficulty(m).averageSkill}}});
+
+// Keep only the inputs used by the view, filters and legacy read-time corrections
+// before unwinding MVDs. Detailed telemetry can be much larger than the match.
+function manifestProjection(output){
+  const paths=new Set([...Object.keys(output).filter(k=>output[k]&&k!=='_id'),
+    ...Object.keys(facetFields),'participants.name','participants.score','participants.skillVariable','startedAt','overtime','ratingExcluded',
+    'status','winnerIndex','forfeitBy','startObserved','durationSeconds','timelineDurationMs','startMs','endMs','overtimePlayed',
+    'events.text','recordedSettings.snapshots.timeMs','recordedSettings.snapshots.event','recordedSettings.snapshots.settings.duration_seconds']);
+  const projection={_id:0};
+  for(const name of paths){
+    const parts=name.split('.');
+    if(parts.some((_,i)=>i>0&&paths.has(parts.slice(0,i).join('.'))))continue;
+    projection['matches.'+name]=1;
+  }
+  return projection;
+}
 export async function openStore(config) {
   if(!/^q2pro_botstats(?:_[a-z0-9_]+)?$/.test(config.database))throw new Error('Use a separate q2pro_botstats database');
   const client=new MongoClient(config.mongoUri,{serverSelectionTimeoutMS:5000});
   await client.connect();const db=client.db(config.database),demos=db.collection('demos');
   await demos.createIndex({'matches.startedAt':-1});await demos.createIndex({'matches.map':1});
   await demos.createIndex({'matches.participants.name':1});
+  await demos.createIndex({'matches.id':1});
+  await demos.createIndex({'matches.participants.recoveredPickupTable.format':1},{sparse:true});
+  await demos.createIndex({'matches.participants.observedPickups.name':1},{sparse:true});
   const progressActivatedAt=await activateProgressSet(db.collection('achievement_sets'));
-  const base=()=>[{$unwind:'$matches'},{$replaceRoot:{newRoot:{$mergeObjects:['$matches',{demo:'$demo',parserVersion:'$parserVersion',source:{$ifNull:['$source',null]}}]}}},...matchResultStages(),...matchDurationStages()];
+  const base=(output,filter={})=>{
+    const prefilter={};
+    for(const key of ['map','startedAt','id'])if(filter[key])prefilter['matches.'+key]=filter[key];
+    return [...(Object.keys(prefilter).length?[{$match:prefilter}]:[]),
+      ...(output?[{$project:manifestProjection(output)}]:[]),{$unwind:'$matches'},
+      {$replaceRoot:{newRoot:output?'$matches':{$mergeObjects:['$matches',{demo:'$demo',parserVersion:'$parserVersion',source:{$ifNull:['$source',null]}}]}}},
+      ...matchResultStages(),...matchDurationStages()];
+  };
+  const catalogFields={...Object.fromEntries(Object.entries(listFields).filter(([key])=>!key.startsWith('modes.'))),statsComplete:1,scoreHistory:1,overtimePlayed:1,overtimePeriods:1,regulationSeconds:1,
+    modes:1,'participants.stats':1,'participants.ping':1};
+  const catalog=await openMatchCatalog(db,demos,()=>[...base(catalogFields),{$project:catalogFields}])
+    .catch(async error=>{await client.close();throw error;});
+  // A legacy database stays readable during its first backfill. Subsequent
+  // starts only probe the indexed publication marker.
+  await catalog.available();
+  async function analytics(projection,filter,options){
+    if(await catalog.available()){
+      if(!filter.id)return catalog.scan(filter,projection,options);
+      return catalog.rows.aggregate([{$match:filter},...catalog.visible,{$project:projection}],options).toArray();
+    }
+    return demos.aggregate([...base(projection,filter),{$match:filter},{$project:projection}],options).toArray();
+  }
   let awardRevision=0,awardCache=null,awardPending=null;
   const chartCache=makeChartCache(),homeCache=makeChartCache({limit:8});
+  const readCache=makeChartCache({limit:24,ttl:30000});
   async function chartData(type,query){
     if(!chartTypes.includes(type)&&type!=='balance')throw Object.assign(new Error('Unknown chart'),{status:400});
     const allowed=['period','from','to','q','map','bot','style','skill','modVersion','overtime','identity','kind','chartResults'];
     const selected=Object.fromEntries(allowed.filter(k=>query[k]).map(k=>[k,String(query[k]).slice(0,128)]));
     const now=new Date(),range={...selected,...periodBounds(selected.period,now)};
     return chartCache.get(chartCacheKey(type,range),async()=>{
-      const rows=await demos.aggregate([...base(),{$match:filters(selected,now)},{$project:chartProjection(type)}],{maxTimeMS:5000}).toArray();
+      const projection={...chartProjection(type),startedAt:1},filter=filters(selected,now);
+      const rows=await analytics(projection,filter,{maxTimeMS:5000});
       return {rows,value:buildChart(rows,type,range,now)};
     });
   }
@@ -170,7 +223,7 @@ export async function openStore(config) {
     if(awardCache?.revision===revision&&Date.now()-awardCache.at<30000)return awardCache.value;
     if(awardPending?.revision===revision)return awardPending.promise;
     const promise=(async()=>{
-      const rows=await demos.aggregate([...base(),{$project:{demo:0,stateHistory:0,settingsChanges:0,events:0,recordedSettings:0,gameplay:0}}]).toArray();
+      const rows=await analytics(catalogFields,{});
       const value=computeAchievements(rows,{progressActivatedAt});
       if(awardRevision===revision)awardCache={revision,at:Date.now(),value};
       return value;
@@ -179,40 +232,79 @@ export async function openStore(config) {
     try{return await promise;}finally{if(awardPending?.promise===promise)awardPending=null;}
   }
   return {
-    close:()=>client.close(),ping:()=>db.command({ping:1}),demo:sha=>demos.findOne({_id:sha}),
+    close:async()=>{await catalog.close();await client.close();},ping:()=>db.command({ping:1}),demo:sha=>demos.findOne({_id:sha}),
     async save(manifest){
       // Attribution is immutable after the first import, including unknown
       // legacy attribution. Re-parsing may update statistics but not provenance.
       const query={_id:manifest.demo.sha256};
       if(manifest.source)query.$or=[{source:null},{'source.id':manifest.source.id}];
+      const {generation,count}=await catalog.prepare(manifest.matches);
+      let previous;
       try{
-        await demos.updateOne(query,[{$replaceWith:{$mergeObjects:[{$literal:{...manifest,_id:manifest.demo.sha256,importedAt:new Date()}},{source:{$cond:[{$eq:[{$type:'$demo'},'missing']},{$literal:manifest.source||null},{$ifNull:['$source',null]}]}}]}}],{upsert:true,writeConcern:{w:1,j:true}});
-      }catch(e){if(e.code===11000)throw Object.assign(new Error('Demo belongs to another source'),{status:409});throw e;}
-      awardRevision++;awardCache=null;chartCache.clear();homeCache.clear();
+        previous=await demos.findOneAndUpdate(query,[{$replaceWith:{$mergeObjects:[{$literal:{...manifest,_id:manifest.demo.sha256,importedAt:new Date(),[catalog.pointer]:generation,[catalog.countField]:count}},{source:{$cond:[{$eq:[{$type:'$demo'},'missing']},{$literal:manifest.source||null},{$ifNull:['$source',null]}]}}]}}],{upsert:true,projection:{[catalog.pointer]:1},returnDocument:'before',writeConcern:{w:1,j:true}});
+      }catch(e){if(e.code===11000){await catalog.discard(generation);throw Object.assign(new Error('Demo belongs to another source'),{status:409});}throw e;}
+      awardRevision++;awardCache=null;chartCache.clear();homeCache.clear();readCache.clear();
+      await catalog.discard(previous?.[catalog.pointer]);
     },
     async home(query){
       const now=new Date(),filter=filters(query,now);
       return homeCache.get(JSON.stringify(filter),async()=>{
-        const [result]=await demos.aggregate([...base(),{$match:filter},{$facet:{
-          counts:[{$project:homeProjection}],
-          latest:[{$sort:{startedAt:-1,id:1}},{$limit:1},{$project:{_id:0,id:1,map:1,startedAt:1,durationSeconds:1,recordedSeconds:1,status:1,winnerIndex:1,overtime:1,overtimeKind:1,modes:1,
-            'participants.name':1,'participants.profile':1,'participants.isBot':1,'participants.score':1,'participants.skill':1,'participants.style':1,'participants.skillVariable':1,'participants.styleVariable':1}}]
-        }}],{maxTimeMS:5000}).toArray();
-        return {...buildHome(result.counts,now),latest:result.latest[0]||null};
+        const latestFields={_id:0,id:1,map:1,startedAt:1,durationSeconds:1,recordedSeconds:1,status:1,winnerIndex:1,overtime:1,overtimeKind:1,modes:1,
+          'participants.name':1,'participants.profile':1,'participants.isBot':1,'participants.score':1,'participants.skill':1,'participants.style':1,'participants.skillVariable':1,'participants.styleVariable':1};
+        const order={$sort:{startedAt:-1,id:1}};
+        const indexed=await catalog.available();
+        const [counts,latest]=await Promise.all([analytics(homeProjection,filter),
+          indexed?catalog.rows.aggregate([{$match:filter},order,...catalog.visible,{$limit:1},{$project:latestFields}]).toArray()
+            :demos.aggregate([...base(latestFields,filter),{$match:filter},order,{$limit:1},{$project:latestFields}]).toArray()]);
+        return {...buildHome(counts,now),latest:latest[0]||null};
       });
     },
     async chart(type,query){return (await chartData(type,query)).value;},
     async chartMatches(type,query){
       if(!chartTypes.includes(type)||type==='items')throw Object.assign(new Error('Unsupported chart selection'),{status:400});
-      const {rows}=await chartData(type,query),ids=chartSelection(rows,type,query),page=Math.max(1,Math.min(10000,Math.floor(Number(query.chartPage)||1))),limit=20;
-      const items=await demos.aggregate([...base(),{$match:{id:{$in:ids}}},{$sort:{startedAt:-1,id:1}},{$skip:(page-1)*limit},{$limit:limit},{$project:{events:0,stateHistory:0,scoreHistory:0,recordedSettings:0,gameplay:0}}],{maxTimeMS:5000}).toArray();
-      return {items,total:ids.length,page,pages:Math.ceil(ids.length/limit)};
+      const {rows}=await chartData(type,query),ids=new Set(chartSelection(rows,type,query)),page=Math.max(1,Math.min(10000,Math.floor(Number(query.chartPage)||1))),limit=20;
+      const ordered=rows.filter(m=>ids.has(m.id)).sort((a,b)=>{
+        const x=a.startedAt??'',y=b.startedAt??'';
+        return x!==y?(x>y?-1:1):(a.id<b.id?-1:a.id>b.id?1:0);
+      });
+      const selected=ordered.slice((page-1)*limit,page*limit).map(m=>m.id),filter={id:{ $in:selected }};
+      const items=query.shape==='card'
+        ?await analytics(listFields,filter)
+        :await demos.aggregate([...base(null,filter),{$match:filter},{$project:{events:0,stateHistory:0,scoreHistory:0,recordedSettings:0,gameplay:0}}]).toArray();
+      const byId=new Map(items.map(m=>[m.id,m]));
+      return {items:selected.map(id=>byId.get(id)).filter(Boolean),total:ids.size,page,pages:Math.ceil(ids.size/limit)};
     },
     async achievements(){return publicAchievements(await awardIndex());},
+    async pickupAverages(query){
+      const isBot=query.audience==='bot';
+      const filter={...filters(query),status:'completed',durationSeconds:{$gte:300}};
+      return readCache.get(JSON.stringify(['pickup-averages',filter,isBot]),async()=>{
+        const projection={id:1,status:1,durationSeconds:1,statsComplete:1,'participants.name':1,'participants.profile':1,
+          'participants.isBot':1,'participants.stats.pickups':1,'participants.stats.format':1};
+        const rows=await analytics(projection,filter);
+        // The catalog already holds official final stats. Only look up the
+        // supplemental fields for qualifying duels identified by the two sparse indexes.
+        const repaired=demos.find({'matches.status':'completed',$or:[{'matches.participants.recoveredPickupTable.format':{$exists:true}},
+          {'matches.participants.observedPickups.name':{$exists:true}}]},
+          {projection:{_id:0,'matches.id':1,'matches.participants.name':1,'matches.participants.recoveredPickupTable':1,'matches.participants.observedPickups':1}});
+        const byId=new Map(rows.map(m=>[m.id,m]));
+        for await(const doc of repaired)for(const m of doc.matches){
+          const row=byId.get(m.id);if(!row)continue;
+          for(const p of m.participants)if(p.recoveredPickupTable||p.observedPickups){
+            const target=row.participants.find(x=>x.name===p.name);
+            if(target){target.recoveredPickupTable=p.recoveredPickupTable;target.observedPickups=p.observedPickups;}
+          }
+        }
+        return pickupAverages(rows,isBot);
+      });
+    },
     async achievement(id,query){return achievementDetail(await awardIndex(),id,query);},
     async victims(query){
-      const rows=await demos.aggregate([...base(),{$match:filters(query)},{$project:{id:1,startedAt:1,status:1,winnerIndex:1,ratingExcluded:1,durationSeconds:1,timelineDurationMs:1,startObserved:1,participants:1}}]).toArray();
-      return buildBotVictims(rows);
+      const filter=filters(query);
+      return readCache.get(JSON.stringify(['victims',filter]),async()=>{
+        const rows=await analytics(listFields,filter);
+        return buildBotVictims(rows);
+      });
     },
     async dynamics(query){
       // This view always includes all skills and technical results. Unrelated
@@ -220,19 +312,70 @@ export async function openStore(config) {
       const allowed=['period','from','to','q','map','bot','style','modVersion'];
       const selected=Object.fromEntries(allowed.filter(k=>query[k]).map(k=>[k,query[k]]));
       const now=new Date(),range={...selected,...periodBounds(selected.period,now)};
-      const rows=await demos.aggregate([...base(),{$match:filters(selected,now)},{$project:{startedAt:1,status:1,winnerIndex:1,ratingExcluded:1,'participants.isBot':1}}]).toArray();
-      return buildDynamics(rows,range,now);
+      const filter=filters(selected,now),projection={startedAt:1,status:1,winnerIndex:1,ratingExcluded:1,'participants.isBot':1};
+      return readCache.get(chartCacheKey('dynamics',range),async()=>{
+        const rows=await analytics(projection,filter);
+        return buildDynamics(rows,range,now);
+      });
     },
-    async match(id){const m=(await demos.aggregate([...base(),{$match:{id}},{$limit:1}]).toArray())[0];return m?{...m,rating:ratingDetails(m)}:null;},
+    async match(id){const m=(await demos.aggregate([...base(null,{id}),{$match:{id}},{$limit:1}]).toArray())[0];return m?{...m,rating:ratingDetails(m)}:null;},
     async list(query){
-      const page=Math.max(1,Math.min(10000,Number(query.page)||1)),limit=20;
-      const [r]=await demos.aggregate([...base(),{$match:filters(query)},...matchSortStages(query),{$facet:{total:[{$count:'n'}],items:[{$skip:(page-1)*limit},{$limit:limit},{$project:{events:0,stateHistory:0,scoreHistory:0,recordedSettings:0,gameplay:0,sortValue:0,sortTie:0,sortMissing:0}}]}}],{collation:{locale:'en',numericOrdering:true,strength:2}}).toArray();
-      return {items:r.items.map(m=>({...m,rating:ratingDetails(m)})),total:r.total[0]?.n||0,page,pages:Math.ceil((r.total[0]?.n||0)/limit)};
+      const page=Math.max(1,Math.min(10000,Math.floor(Number(query.page)||1))),limit=20;
+      const compact=query.shape==='card',filter=filters(query),sort=matchSortStages(query);
+      const readPage=async()=>{
+        const options={collation:listCollation};
+        const order=!query.sort_matches||query.sort_matches==='date'
+          ?[{$sort:query.dir_matches==='asc'?{...dateOrder,startedAt:1}:dateOrder}]:sort;
+        const [items,total]=await Promise.all([
+          catalog.rows.aggregate([{$match:filter},...order,...catalog.visible,{$skip:(page-1)*limit},{$limit:limit},{$project:listFields}],options).toArray(),
+          readCache.get(JSON.stringify(['count',filter]),async()=>{
+            if(!Object.keys(filter).length)return catalog.total();
+            return (await catalog.scan(filter,{id:1},options)).length;
+          })
+        ]);
+        return {items:items.map(card),total,page,pages:Math.ceil(total/limit)};
+      };
+      if(await catalog.available()){
+        const revision=awardRevision;
+        const selected=await readCache.get(JSON.stringify(['cards',filter,sort,page]),readPage);
+        if(compact||!selected.items.length)return selected;
+        const ids={id:{$in:selected.items.map(m=>m.id)}};
+        const details=await demos.aggregate([...base(null,ids),{$match:ids},{$project:{events:0,stateHistory:0,scoreHistory:0,recordedSettings:0,gameplay:0}}]).toArray();
+        const byId=new Map(details.map(m=>[m.id,m]));
+        if(revision===awardRevision&&byId.size===selected.items.length)return {...selected,items:selected.items.map(({id})=>{
+          const m=byId.get(id);return {...m,rating:ratingDetails(m)};
+        })};
+      }
+      const projection=compact?listFields:{events:0,stateHistory:0,scoreHistory:0,recordedSettings:0,gameplay:0};
+      const [r]=await demos.aggregate([...base(compact?listFields:null,filter),{$match:filter},{$project:projection},
+        {$facet:{total:[{$count:'n'}],items:[...sort,{$skip:(page-1)*limit},{$limit:limit},{$unset:['sortValue','sortTie','sortMissing']}]}}],
+        {collation:{locale:'en',numericOrdering:true,strength:2}}).toArray();
+      const total=r.total[0]?.n||0;
+      const items=compact?r.items.map(card):r.items.map(m=>({...m,rating:ratingDetails(m)}));
+      return {items,total,page,pages:Math.ceil(total/limit)};
+
     },
-    async facets(){const rows=await demos.aggregate([...base(),{$project:{map:1,modVersion:1,participants:1}}]).toArray();const values=fn=>[...new Set(rows.flatMap(fn).filter(x=>x!==null&&x!==undefined))].sort();return {maps:values(x=>[x.map]),versions:values(x=>[x.modVersion]),bots:values(x=>x.participants.filter(p=>p.isBot).map(p=>p.profile)),styles:values(x=>x.participants.filter(p=>p.isBot).flatMap(p=>[p.style,...(p.styleTimeline||[]).map(x=>x.value)])),skills:values(x=>x.participants.filter(p=>p.isBot).flatMap(p=>[p.skill,...(p.skillTimeline||[]).map(x=>x.value)]))};},
+    async facets(){return readCache.get('facets',async()=>{
+      const projection=Object.fromEntries(Object.keys(facetFields).map(k=>['matches.'+k,1]));
+      const rows=await catalog.available()?await catalog.scan({},facetFields):await demos.aggregate([{$project:projection},{$unwind:'$matches'},{$replaceRoot:{newRoot:'$matches'}}]).toArray();
+      const values=fn=>[...new Set(rows.flatMap(fn).filter(x=>x!==null&&x!==undefined))].sort();
+      return {maps:values(x=>[x.map]),versions:values(x=>[x.modVersion]),bots:values(x=>x.participants.filter(p=>p.isBot).map(p=>p.profile)),styles:values(x=>x.participants.filter(p=>p.isBot).flatMap(p=>[p.style,...(p.styleTimeline||[]).map(x=>x.value)])),skills:values(x=>x.participants.filter(p=>p.isBot).flatMap(p=>[p.skill,...(p.skillTimeline||[]).map(x=>x.value)]))};
+    });},
     async summary(query){
-      const rows=await demos.aggregate([...base(),{$match:filters(query)},{$project:{id:1,startedAt:1,participants:1,winnerIndex:1,status:1,durationSeconds:1,recordedSeconds:1,timelineDurationMs:1,startObserved:1,map:1,statsComplete:1,overtime:1,ratingExcluded:1,modes:1}}]).toArray();
-      return aggregateMatches(rows);
+      const filter=filters(query);
+      const summary=await readCache.get(JSON.stringify(['summary',filter]),async()=>{
+        const rows=await analytics(summaryFields,filter);
+        return aggregateMatches(rows);
+      });
+      if(!['human','bot'].includes(query.audience))return summary;
+      const audience=players=>players.filter(p=>p.isBot===(query.audience==='bot'));
+      const players=audience(summary.players);
+      if(query.shape==='directory')return {matches:summary.matches,players};
+      const focus=query.focus;
+      return {...summary,players:focus?players.map(p=>p.name===focus?p:{
+        name:p.name,isBot:p.isBot,points:p.points,performance:p.performance,wins:p.wins,matches:p.matches,
+        normalWins:p.normalWins,ratedMatches:p.ratedMatches
+      }):players,byMap:summary.byMap.map(m=>({...m,players:audience(m.players).filter(p=>!focus||p.name===focus)}))};
     }
   };
 }

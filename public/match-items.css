@@ -31,3 +31,9 @@ html[data-theme=dark],html[data-theme=judgment]{--duel-human:#8bbdff;--duel-bot:
   .pickups-panel .pickup-details>summary{font-size:12px;padding:6px 0}
   .pickup-map-counts{font-size:11px;padding:0 8px 5px}
 }
+.pickup-averages .pickup-choices{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0}
+.pickup-choices a{display:inline-block;padding:.28rem .7rem;border:1px solid var(--border);border-radius:.5rem;color:inherit}
+.pickup-choices a[aria-current=page]{border-color:currentColor;font-weight:700;color:var(--accent)}
+.pickup-sample{display:block;font-size:.75em;font-weight:400}
+.pickup-averages .data-table th{overflow-wrap:anywhere}
+@media(max-width:800px){.pickup-averages .sub{font-size:.8rem;margin:.4rem 0}.pickup-choices a{padding:.2rem .48rem}}

@@ -34,6 +34,7 @@ docs/*
 !docs/ACHIEVEMENTS.md
 tools/*
 !tools/run-production.mjs
+!tools/backfill-pickups.mjs
 !tools/Install-Autostart.ps1
 !tools/check-public-tree.py
 !tools/generate-bot-awards.mjs

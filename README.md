@@ -234,6 +234,10 @@ All paths are under `/botstats` by default:
 
 A manifest is only published after the matching file is stored and hash-verified.
 All matches in a recording are replaced atomically as one MongoDB document.
+
+The website builds a compact indexed collection named `match_catalog_v1` for match lists and analytics. On the first start it indexes existing recordings in the background. Requests continue using the original records until that pass completes. An interrupted pass resumes on the next start. New imports publish all matches from one recording together, including corrections that remove a match. Both the import and the first pass use the same result and duration corrections as match details. No MVD reimport is required.
+
+Match details and downloads still use the original records and files. Include the whole BotStats database in backups so the catalog and its publication markers stay together.
 Repeated uploads do not duplicate matches. Do not commit `data/`, queues, recordings,
 logs, local/production JSON or signing keys. See `docs/SECURITY.md`.
 

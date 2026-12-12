@@ -1,13 +1,15 @@
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const groups=[
   ['armor','Броня','Armor',['Body Armor','Combat Armor','Jacket Armor','Armor Shard','Power Shield','Power Screen']],
-  ['health','Здоровье','Health',['Mega Health','Adrenaline','Health 25','Health 10','Stimpack']],
+  ['health','Здоровье','Health',['Mega Health','Adrenaline','Health 25','Health 10','Stimpack','Health']],
   ['weapons','Оружие','Weapons',['Blaster','Shotgun','Super Shotgun','Machinegun','Chaingun','Grenade Launcher','Rocket Launcher','HyperBlaster','Railgun','BFG10K']],
   ['ammo','Боеприпасы','Ammunition',['Shells','Bullets','Grenades','Rockets','Cells','Slugs']],
   ['equipment','Снаряжение и усиления','Equipment and power-ups',['Ammo Pack','Bandolier','Quad Damage','Invulnerability','Silencer','Rebreather','Environment Suit']],
   ['other','Другие предметы','Other items',[]]
 ];
 const names=new Map(groups.flatMap(g=>g[3]).map(n=>[n.toLowerCase(),n]));
+const categories=new Map(groups.flatMap(([id,,,items])=>items.map(n=>[n,id])));
+export const pickupCategory=name=>categories.get(name)||'other';
 for(const [alias,name]of Object.entries({'MegaHealth':'Mega Health','S.Shotgun':'Super Shotgun','M.Gun':'Machinegun','C.Gun':'Chaingun','G.Launch':'Grenade Launcher','R.Launch':'Rocket Launcher','H.Blaster':'HyperBlaster','H.Grenade':'Grenades','BFG':'BFG10K'}))names.set(alias.toLowerCase(),name);
 export const canonicalItemName=n=>names.get(String(n).trim().toLowerCase())||String(n).trim();
 const valid=n=>Number.isInteger(n)&&n>=0;
@@ -18,13 +20,17 @@ function lookup(rows,name,key){
 }
 export function pickupGroups(match){
   const participants=match.participants||[];
-  const items=[...new Set(participants.flatMap(p=>[...(p.stats?.pickups||[]),...(p.stats?.control||[])].map(x=>canonicalItemName(x.name))))];
-  const rows=items.map(name=>({name,counts:participants.map(p=>{
-    const stats=p.stats;if(!stats)return null;
+  const sources=participants.map(p=>p.stats||p.recoveredPickupTable);
+  const items=[...new Set(participants.flatMap((p,i)=>{
+    const stats=sources[i];
+    return (stats?[...(stats.pickups||[]),...(stats.control||[])]:p.observedPickups||[]).map(x=>canonicalItemName(x.name));
+  }))];
+  const rows=items.map(name=>({name,counts:participants.map((p,i)=>{
+    const stats=sources[i];if(!stats)return lookup(p.observedPickups,name,'count');
     const count=lookup(stats.pickups,name,'count');if(count!==null)return count;
     const full=Array.isArray(stats.pickups)&&stats.format!=='legacy'&&match.statsFormat!=='legacy';
     return full?0:lookup(stats.control,name,'pickups');
-  }),mapCounts:participants.map(p=>lookup(p.stats?.control,name,'pickups'))}));
+  }),mapCounts:sources.map(stats=>lookup(stats?.control,name,'pickups'))}));
   const known=new Set(groups.flatMap(g=>g[3]));
   return groups.map(([id,ru,en,order])=>({id,ru,en,items:rows.filter(x=>id==='other'?!known.has(x.name):order.includes(x.name))
     .sort((a,b)=>id==='other'?a.name.localeCompare(b.name):order.indexOf(a.name)-order.indexOf(b.name))})).filter(g=>g.items.length);
@@ -46,10 +52,13 @@ export function itemPickups(match,{lang='ru',expanded=false,label=n=>n,format=n=
     const caption=difference?`<div class="pickup-map-counts"><span>${ru?'Из них с карты':'From map spawns'}:</span> ${row.mapCounts.map((v,i)=>`<b class="${participantClass(match.participants[i])}">${esc(format(v))}</b>`).join(' / ')}</div>`:'';
     return `<div class="pickup-row">${bar}${caption}</div>`;
   }).join('')}</section>`).join('')}</div>`;
-  const note=match.statsFormat==='legacy'?
+  const observed=match.participants.filter(p=>!p.stats&&!p.recoveredPickupTable&&p.observedPickups?.length);
+  const note=observed.length?
+    (ru?`По сообщениям о подборе на экране (${observed.map(p=>esc(p.name)).join(', ')}). Несколько быстрых подборов одного предмета могут отображаться как один. Прочерк означает, что подбор не зафиксирован.`:`From on-screen pickup messages (${observed.map(p=>esc(p.name)).join(', ')}). Rapid pickups of the same item may appear as one. A dash means no pickup was observed.`):
+    match.statsFormat==='legacy'||match.participants.some(p=>p.recoveredPickupTable?.format==='legacy')?
     (ru?'Показаны доступные счётчики из итоговой таблицы сервера. В старых записях полный список подборов может отсутствовать.':'Available counters from the server’s final table. Older recordings may not contain a full pickup list.'):
     (ru?'Все подборы, включая выпавшие предметы. Если счётчик подборов с карты отличается, он указан отдельно под строкой.':'All pickups, including dropped items. Map-spawn counts are shown below a row when they differ.');
   return `<section class="panel pickups-panel"><h2>${ru?'Подборы предметов':'Item pickups'}</h2>${participantLegend(match.participants,lang)}${data.length?
     (main.length?render(main)+(more.length?`<details class="pickup-details"${expanded?' open':''}><summary>${ru?'Оружие, боеприпасы и другие предметы':'Weapons, ammunition and other items'}</summary>${render(more)}</details>`:''):render(more)):
-    `<p class="sub">${ru?'Данные о подборах отсутствуют.':'Pickup data is unavailable.'}</p>`}<p class="sub">${note}</p></section>`;
+    `<p class="sub">${ru?'Данные о подборах отсутствуют.':'Pickup data is unavailable.'}</p>`}${data.length?`<p class="sub">${note}</p>`:''}</section>`;
 }

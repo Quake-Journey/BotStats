@@ -80,6 +80,7 @@ export async function createService(config) {
   api.get('/api/summary',async(req,res,next)=>{try{res.json(await store.summary(req.query));}catch(e){next(e);}});
   api.get('/api/home',async(req,res,next)=>{try{res.setHeader('Cache-Control','no-cache');res.json(await store.home(req.query));}catch(e){next(e);}});
   api.get('/api/victims',async(req,res,next)=>{try{res.json(await store.victims(req.query));}catch(e){next(e);}});
+  api.get('/api/pickup-averages',async(req,res,next)=>{try{res.json(await store.pickupAverages(req.query));}catch(e){next(e);}});
   api.get('/api/dynamics',async(req,res,next)=>{try{res.setHeader('Cache-Control','no-cache');res.json(await store.dynamics(req.query));}catch(e){next(e);}});
   api.get('/api/charts/:type',async(req,res,next)=>{try{res.setHeader('Cache-Control','no-cache');res.json(await store.chart(req.params.type,req.query));}catch(e){next(e);}});
   api.get('/api/chart-matches/:type',async(req,res,next)=>{try{res.setHeader('Cache-Control','no-cache');res.json(await store.chartMatches(req.params.type,req.query));}catch(e){next(e);}});
@@ -90,7 +91,7 @@ export async function createService(config) {
     if(!['GET','HEAD'].includes(req.method))return next();
     const name=req.path.slice(1),content=assets.files.get(name);
     if(!content)return res.sendStatus(404);
-    res.setHeader('Cache-Control','no-cache');res.type(path.extname(name));res.send(content);
+    res.setHeader('Cache-Control','public, max-age=31536000, immutable');res.type(path.extname(name));res.send(content);
   });
   // Legacy URLs remain readable for already open tabs, but new HTML never uses
   // them. Changing Cache-Control alone cannot invalidate a previously fresh cache.

@@ -7,7 +7,7 @@ import path from 'node:path';
 import {normalizeMatchResult} from '../public/match-result.js';
 import {settingsRecords,assembleSettings,applyMatchSettings,participantBotRows} from './match-settings.js';
 
-export const PARSER_VERSION = '0.3.1';
+export const PARSER_VERSION = '0.3.2';
 const styles = '(default|arcade|defence|chaotic)';
 export const plain = text => [...text].map(c => c.charCodeAt(0) >= 128 && c.charCodeAt(0) < 256 ? String.fromCharCode(c.charCodeAt(0) & 127) : c).join('').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
 const botName = name => /-X(?:\[\d+\]|>\d+)$/.test(name);
@@ -116,16 +116,17 @@ export function settingChange(text, timeMs) {
 export class Collector {
   constructor() { this.parts=new Map(); this.result=null; this.metadataBytes=0; }
   part(id=0) {
-    if (!this.parts.has(id)) this.parts.set(id,{id,configs:new Map(),prints:[],metadata:[],seen:new Set(),frames:[],identities:[],pings:new Map(),names:new Map(),end:0,version:null,timer:null,status:null});
+    if (!this.parts.has(id)) this.parts.set(id,{id,configs:new Map(),prints:[],metadata:[],seen:new Set(),frames:[],identities:[],pings:new Map(),names:new Map(),end:0,version:null,timer:null,status:null,itemsBase:null,pickupState:new Map(),pickupEvents:[]});
     return this.parts.get(id);
   }
   accept(e) {
     if(e.kind==='decode_result') { this.result=e;return; }
     const s=this.part(e.segment); s.end=Math.max(s.end,e.time_ms||0);
+    if(e.kind==='segment_start'){s.itemsBase=e.items_base;return;}
     if(e.kind==='segment_facts') {s.map=e.map; s.end=Math.max(s.end,e.end_ms);return;}
     if(e.kind==='configstring') {
       const value=plain(e.text); s.configs.set(e.index,value);
-      if(e.index>=1312 && e.index<1568) {const slot=e.index-1312,name=value.split('\\')[0];if(s.names.get(slot)!==name)s.identities.push({timeMs:e.time_ms,slot,name});s.names.set(slot,name);}
+      if(e.index>=1312 && e.index<1568) {const slot=e.index-1312,name=value.split('\\')[0];if(s.names.get(slot)!==name){s.identities.push({timeMs:e.time_ms,slot,name});s.pickupState.delete(slot);}s.names.set(slot,name);}
     } else if(e.kind==='layout') {
       const version=plain(e.text).match(/OpenTDM-X Beta ([\d.]+[A-Za-z]?(?: (?:Preview|hotfix)[ -]?\d+)?)(?: by ly)/i);
       if(version) s.version=version[1];
@@ -140,10 +141,19 @@ export class Collector {
       const text=plain(e.text),key=`${e.time_ms}:${e.level}:${text}`;
       if(!s.seen.has(key)) {s.seen.add(key);s.prints.push({timeMs:e.time_ms,level:e.level,text});}
     } else if(e.kind==='player_state') {
-      const a=e.stats; if(a[17]||a[16])return; // discard spectators/chase copies
-      const name=s.names.get(e.slot); if(!name)return;
+      const a=e.stats,name=s.names.get(e.slot);
+      if(a[17]||a[16]||!name){s.pickupState.delete(e.slot);return;} // spectators/chase copies
       const status=(s.configs.get(a[26])||'').trim(),timer=(s.configs.get(a[22])||'').trim();
-      const last=s.frames.at(-1);
+      // Sample pickup edges before score-frame thinning. The decoder's pickup_fact
+      // totals span entire epochs and cannot be split at a pause or match restart.
+      const pickup=a[8],previous=s.pickupState.get(e.slot);
+      if(previous&&previous.name===name&&pickup!==previous.pickup&&Number.isInteger(s.itemsBase)&&
+          pickup>0&&pickup>=s.itemsBase&&pickup<s.itemsBase+256&&/^(Match|Overtime)$/.test(status)){
+        let item=s.configs.get(pickup)?.trim();
+        if(item?.toLowerCase()==='health'&&a[1]-previous.health>=50)item='Mega Health';
+        if(item)s.pickupEvents.push({timeMs:e.time_ms,name,item});
+      }
+      s.pickupState.set(e.slot,{name,pickup,health:a[1]});
       const tick=Math.floor(e.time_ms/500); // score changes are always retained
       s.previous ||= new Map(); const prev=s.previous.get(e.slot);
       if(!prev || prev.tick!==tick || prev.score!==a[14] || prev.status!==status || prev.name!==name) {
@@ -267,6 +277,19 @@ export function summarize(collector, meta) {
         if(p.text.trim()==='Fight!' && pausedAt!==null) {pausedMs+=p.timeMs-pausedAt;pauses.push([pausedAt,p.timeMs]);pausedAt=null;}
       }
       if(pausedAt!==null){pausedMs+=end-pausedAt;pauses.push([pausedAt,end]);}
+      const observed=participants.map(()=>new Map());
+      const pickupEnd=Math.min(bounds[k+1]-1,termination?.timeMs??Infinity,tableTime??Infinity,ended?.timeMs??Infinity);
+      for(const event of s.pickupEvents){
+        if(event.timeMs<start||event.timeMs>pickupEnd||(pausedAt!==null&&event.timeMs>=pausedAt)||
+          pauses.some(([a,b])=>event.timeMs>=a&&event.timeMs<b))continue;
+        const index=participantIndex(event.name);
+        if(index<0||participants[index].stats)continue;
+        const counts=observed[index];
+        counts.set(event.item,(counts.get(event.item)||0)+1);
+      }
+      observed.forEach((counts,i)=>{
+        if(counts.size)participants[i].observedPickups=Array.from(counts,([name,count])=>({name,count}));
+      });
       const gameTime=t=>Math.max(0,t-start-pauses.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(t,b)-Math.max(start,a)),0));
       const extraTime=overtimeState(ps,fs,start,end,gameTime);
       let durationSeconds=startObserved ? Math.max(0,(end-start-pausedMs)/1000) : null;
@@ -342,11 +365,11 @@ export function summarize(collector, meta) {
   return {schemaVersion:1,parserVersion:PARSER_VERSION,demo:meta,matches};
 }
 
-export async function parseMvd(file, decoder, {serverUtcOffset='+03:00'}={}) {
+export async function parseMvd(file, decoder, {serverUtcOffset='+03:00',originalName=path.basename(file)}={}) {
   const before=await stat(file);
   if(before.size>128*1024*1024)throw demoError('MVD_TOO_LARGE','Demo exceeds the supported 128 MiB limit');
   const bytes=await readFile(file);assertClosedMvd(bytes);
-  const originalName=path.basename(file),sha256=createHash('sha256').update(bytes).digest('hex');
+  const sha256=createHash('sha256').update(bytes).digest('hex');
   const recordedAt=recordingDateFromName(originalName,serverUtcOffset);
   const meta={sha256,size:bytes.length,originalName,recordedAt,dateSource:recordedAt?'filename':null};
   const c=new Collector();
@@ -357,7 +380,7 @@ export async function parseMvd(file, decoder, {serverUtcOffset='+03:00'}={}) {
   const timeout=setTimeout(()=>{failure=demoError('MVD_DECODE_TIMEOUT','MVD decoding exceeded 120 seconds');child.kill();},120000);
   try {
     for await(const line of createInterface({input:child.stdout,crlfDelay:Infinity})) {
-      if(/^\{"kind":"(?:configstring|print|layout|player_state|segment_facts|decode_result)"/.test(line)) {
+      if(/^\{"kind":"(?:segment_start|configstring|print|layout|player_state|segment_facts|decode_result)"/.test(line)) {
         let event;try{event=JSON.parse(line);}catch{throw failure||demoError('MVD_DECODE_FAILED','Decoder produced an invalid event; recording was not imported');}
         c.accept(event);
       }

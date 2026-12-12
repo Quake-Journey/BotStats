@@ -22,19 +22,29 @@ export function achievementBadges(catalog,name,{lang,link,large=false,kind='huma
 // Measure the participant's column, not the viewport: cards and tables share this
 // renderer but have different widths. A single row stays stable as awards grow.
 let badgeObserver;
-function fitBadges(strip){
+function measureBadges(strip){
   const icons=[...strip.querySelectorAll('.achievement-mini')],more=strip.querySelector('.achievement-more');
   const css=getComputedStyle(strip),slot=parseFloat(css.getPropertyValue('--award-slot')),gap=parseFloat(css.columnGap)||0;
   const capacity=Math.max(0,Math.floor((strip.getBoundingClientRect().width+gap+.25)/(slot+gap)));
   const limit=css.getPropertyValue('--award-limit').trim()==='none'?capacity:5;
   const count=icons.length<=Math.min(limit,capacity)?icons.length:Math.max(0,Math.min(limit,capacity-1));
-  icons.forEach((icon,i)=>{icon.hidden=i>=count;});
-  more.hidden=count===icons.length;more.textContent=`+${icons.length-count}`;
+  return {icons,more,count};
+}
+function fitBadges(strips){
+  // Measure every row before changing any of them to avoid one layout per row.
+  for(const {icons,more,count} of Array.from(strips,measureBadges)){
+    icons.forEach((icon,i)=>{if(icon.hidden!==(i>=count))icon.hidden=i>=count;});
+    if(more.hidden!==(count===icons.length))more.hidden=count===icons.length;
+    const label=`+${icons.length-count}`;
+    if(more.textContent!==label)more.textContent=label;
+  }
 }
 export function mountAchievementBadges(root=document){
   badgeObserver?.disconnect();
-  badgeObserver??=new ResizeObserver(entries=>entries.forEach(({target})=>fitBadges(target)));
-  for(const strip of root.querySelectorAll('.achievement-badges.compact')){fitBadges(strip);badgeObserver.observe(strip);}
+  badgeObserver??=new ResizeObserver(entries=>fitBadges(entries.map(e=>e.target)));
+  const strips=root.querySelectorAll('.achievement-badges.compact');
+  fitBadges(strips);
+  for(const strip of strips)badgeObserver.observe(strip);
 }
 export function achievementProfile(catalog,name,options){
   const ru=options.lang==='ru',badges=achievementBadges(catalog,name,{...options,large:true});

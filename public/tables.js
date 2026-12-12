@@ -14,13 +14,14 @@ export function compactSort(id,columns,state,lang) {
   const ru=lang==='ru',label=ru?'Сортировка':'Sort by',next=state.dir==='asc'?'desc':'asc';
   return `<div class="compact-sort"><label for="sort-${esc(id)}">${label}</label><select id="sort-${esc(id)}" data-sort-select="${esc(id)}">${columns.map(c=>`<option value="${esc(c.key)}" data-direction="${c.text?'asc':'desc'}" ${state.key===c.key?'selected':''}>${esc(c.label)}</option>`).join('')}</select><button type="button" data-sort-table="${esc(id)}" data-sort-key="${esc(state.key)}" data-sort-dir="${next}" aria-label="${ru?'Изменить порядок':'Reverse order'}: ${next==='asc'?(ru?'по возрастанию':'ascending'):(ru?'по убыванию':'descending')}">${state.dir==='asc'?'↑':'↓'}</button></div>`;
 }
-function compactRows(id,columns,rows,lang) {
+function compactRows(id,columns,rows,lang,sortKey) {
   const ru=lang==='ru',cell=(c,r)=>c.render?c.render(r):esc(c.value(r)??'—');
   const labels=ru?{matches:'Матчи',normalWins:'Победы',wins:'Победы',forfeits:'Forfeit',points:'Очки',victoryPoints:'Очки побед',completedMatches:'Завершено',performance:'Индекс',performanceGames:'В расчёте',botWins:'Побед бота',botWinPercent:'Бот, %',humanScore:'Счёт',duration:'Время'}:{matches:'Games',normalWins:'Wins',wins:'Wins',forfeits:'Forfeit',points:'Points',victoryPoints:'Win points',completedMatches:'Finished',performance:'Index',performanceGames:'Rated',botWins:'Bot wins',botWinPercent:'Bot, %',humanScore:'Score',duration:'Time'};
   // Participants and pairs stay identifiable; secondary statistics remain available
   // on demand instead of making every person a full-screen table.
   const identities=columns.filter((c,i)=>i===0||(['bot','human'].includes(c.key)&&['victims','defeats','botdefeats'].includes(id)));
   const preferred=id==='players'?['matches','normalWins','forfeits']:id==='rating_bots'?['matches','wins','points']:id==='victims'?['botWins','matches','botWinPercent']:['defeats','botdefeats'].includes(id)?['humanScore','map','duration']:[];
+  if(id==='pickup_averages'&&sortKey?.startsWith('item_'))preferred.push('matches',sortKey);
   const metrics=preferred.length?preferred.map(k=>columns.find(c=>c.key===k)).filter(Boolean):columns.filter(c=>!identities.includes(c)).slice(0,3);
   const short=(c,r)=>{
     const v=c.value(r);
@@ -35,6 +36,6 @@ export function renderTable(id,columns,rows,{params,lang,defaultKey=columns[0].k
   const sorted=presorted?rows:sortRows(rows,column.value,state.dir,lang);
   const mobile=globalThis.matchMedia?.('(max-width:800px)').matches;
   if(mobile&&mobileRow)return compactSort(id,columns,state,lang)+`<div class="match-list" data-table="${esc(id)}">${sorted.map(mobileRow).join('')}</div>`;
-  if(mobile&&(columns.length>=5||id==='popularity'))return compactSort(id,columns,state,lang)+compactRows(id,columns,sorted,lang);
+  if(mobile&&(columns.length>=5||id==='popularity'))return compactSort(id,columns,state,lang)+compactRows(id,columns,sorted,lang,state.key);
   return `${mobile?compactSort(id,columns,state,lang):''}<div class="table-wrap${mobile?' mobile-small-table':''}"><table class="data-table${columns.length>=12?' rating-table':''}" data-table="${esc(id)}"><thead><tr>${columns.map(c=>`<th scope="col"${c.cellClass?` class="${esc(c.cellClass)}"`:""} aria-sort="${state.key===c.key?(state.dir==='asc'?'ascending':'descending'):'none'}">${sortButton(id,c,state,lang)}</th>`).join('')}</tr></thead><tbody>${sorted.map(row=>`<tr>${columns.map(c=>`<td data-label="${esc(c.label+(c.hint?' ('+c.hint+')':''))}"${c.text||c.cellClass?` class="${esc([c.text?"text-cell":null,c.cellClass].filter(Boolean).join(" "))}"`:""}><span class="cell-value">${c.render?c.render(row):esc(c.value(row)??'—')}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
