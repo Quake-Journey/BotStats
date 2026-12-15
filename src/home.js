@@ -8,7 +8,7 @@ export const homeProjection={_id:0,id:1,status:1,winnerIndex:1,ratingExcluded:1,
   'participants.metadataProfile':1,'participants.skill':1,'participants.skillVariable':1,'participants.skillTimeline':1,
   'modes.training.initial':1,'modes.training.final':1,'modes.training.changed':1,'modes.training.variable':1};
 export function buildHome(raw,now=new Date()){
-  const players=new Map();let humanWins=0,botWins=0,seconds=0,fullStats=0,lastHumanWinAt=null,lastBotWinAt=null;
+  const players=new Map();let humanWins=0,botWins=0,maxHumanWins=0,maxBotWins=0,seconds=0,fullStats=0,lastHumanWinAt=null,lastBotWinAt=null;
   for(const source of raw){
     const m=normalizeMatchResult(source),ps=m.participants||[],date=typeof m.startedAt==='string'&&Number.isFinite(Date.parse(m.startedAt))?new Date(m.startedAt).toISOString():null;
     const duration=m.durationSeconds??m.recordedSeconds;if(Number.isFinite(duration)&&duration>=0)seconds+=duration;
@@ -21,11 +21,12 @@ export function buildHome(raw,now=new Date()){
       if(maxSkill){entry.maxSkillMatches++;if(m.winnerIndex===i)entry.maxSkillWins++;}
       if(date&&(!entry.lastGameAt||date>entry.lastGameAt))entry.lastGameAt=date;
       if(!known||m.winnerIndex!==i)continue;
+      if(maxSkill){if(p.isBot)maxBotWins++;else maxHumanWins++;}
       entry.wins++;if(date&&(!entry.lastWinAt||date>entry.lastWinAt))entry.lastWinAt=date;
       if(p.isBot){botWins++;if(date&&(!lastBotWinAt||date>lastBotWinAt))lastBotWinAt=date;}
       else{humanWins++;if(date&&(!lastHumanWinAt||date>lastHumanWinAt))lastHumanWinAt=date;}
     }
   }
   const ordered=[...players.values()].sort((a,b)=>b.wins-a.wins||b.matches-a.matches||a.name.localeCompare(b.name,'en'));
-  return {matches:raw.length,minutes:Math.round(seconds/60),fullStats,humanWins,botWins,lastHumanWinAt,lastBotWinAt,uniqueHumans:ordered.filter(p=>!p.isBot).length,players:ordered,asOf:now.toISOString()};
+  return {matches:raw.length,minutes:Math.round(seconds/60),fullStats,humanWins,botWins,maxHumanWins,maxBotWins,lastHumanWinAt,lastBotWinAt,uniqueHumans:ordered.filter(p=>!p.isBot).length,players:ordered,asOf:now.toISOString()};
 }

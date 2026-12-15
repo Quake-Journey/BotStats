@@ -153,7 +153,7 @@ html{scroll-padding-top:150px}body{font-size:17px;line-height:1.6}.wrap{max-widt
 .kpi-history .wins-history-label,.kpi-history .wins-history-value{display:inline;white-space:nowrap}
 .kpi-players-link{color:var(--accent);font-weight:650;text-decoration:underline;text-underline-offset:2px}
 .win-balance{margin-top:auto;padding-top:16px;display:grid;gap:6px;min-width:0;flex-shrink:0;--balance-human:#16815e;--balance-bot:#bc293e}
-html[data-theme=dark] .win-balance{--balance-human:#85e4bf;--balance-bot:#ff8998}
+html:is([data-theme=dark],[data-theme=judgment]) .win-balance{--balance-human:#85e4bf;--balance-bot:#ff8998}
 .win-balance-labels{display:flex;justify-content:space-between;gap:6px;font-size:11px;line-height:14px;font-variant-numeric:tabular-nums}
 .win-balance-title{font-size:11px;line-height:14px;color:var(--muted)}
 .win-balance-labels>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;min-width:0}
@@ -318,4 +318,17 @@ html:is([data-theme=dark],[data-theme=judgment]) #content .profile-heading .prof
 }
 @media(max-width:380px){
   #content .profile-heading .profile-heading-name h1{font-size:24px}
+}
+.overview .win-balances{margin-top:auto;display:grid;min-width:0;gap:10px;padding-top:10px}
+.overview .win-balances .win-balance{margin:0;padding:0;gap:3px}
+.overview .win-balances .win-balance-title{font-weight:600;color:var(--text)}
+.overview .win-balances .win-balance-bar{height:6px}
+.training-audience{margin:0 0 14px;gap:6px}
+.training-audience a{min-height:36px;padding:6px 16px}
+@media(max-width:800px){
+  .overview .win-balances{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0;padding:3px 6px}
+  .overview .win-balance-labels{font-size:11px;gap:3px}
+  .overview .win-balance-labels>span{gap:0 3px}
+  .overview .win-balance-title{font-size:11px}
+  .overview .win-balances .win-balance-bar{height:4px}
 }

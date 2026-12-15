@@ -1,5 +1,7 @@
 import { MongoClient } from 'mongodb';
 import {computeAchievements,publicAchievements,achievementDetail} from './achievements.js';
+import {trainingSkill} from './training.js';
+import {TRAINING_SET_ID} from './training-definitions.js';
 import {activateProgressSet} from './progress-achievements.js';
 import {buildDynamics} from './dynamics.js';
 import {buildChart,chartTypes,chartProjection,chartSelection,chartCacheKey,makeChartCache} from './charts.js';
@@ -127,6 +129,11 @@ export function aggregateMatches(rows,includeMaps=true,asOf=new Date()){
   })).sort((a,b)=>b.points-a.points||b.wins-a.wins||b.matches-a.matches||a.name.localeCompare(b.name))};
   result.asOf=asOf.toISOString();
   result.uniqueHumans=humanGames.size;
+  result.maxHumanWins=0;result.maxBotWins=0;
+  for(const p of result.players){
+    if(p.isBot)result.maxBotWins+=p.maxSkillWins;
+    else result.maxHumanWins+=p.maxSkillWins;
+  }
   result.lastHumanWinAt=lastHumanWinAt;
   result.lastBotWinAt=lastBotWinAt;
   for(const player of result.players){player.lastGameAt??=null;player.lastGameMatchId??=null;player.lastWinAt??=null;
@@ -181,7 +188,9 @@ export async function openStore(config) {
   await demos.createIndex({'matches.id':1});
   await demos.createIndex({'matches.participants.recoveredPickupTable.format':1},{sparse:true});
   await demos.createIndex({'matches.participants.observedPickups.name':1},{sparse:true});
-  const progressActivatedAt=await activateProgressSet(db.collection('achievement_sets'));
+  const sets=db.collection('achievement_sets');
+  const progressActivatedAt=await activateProgressSet(sets);
+  const trainingActivatedAt=await activateProgressSet(sets,new Date(),TRAINING_SET_ID);
   const base=(output,filter={})=>{
     const prefilter={};
     for(const key of ['map','startedAt','id'])if(filter[key])prefilter['matches.'+key]=filter[key];
@@ -224,7 +233,7 @@ export async function openStore(config) {
     if(awardPending?.revision===revision)return awardPending.promise;
     const promise=(async()=>{
       const rows=await analytics(catalogFields,{});
-      const value=computeAchievements(rows,{progressActivatedAt});
+      const value=computeAchievements(rows,{progressActivatedAt,trainingActivatedAt});
       if(awardRevision===revision)awardCache={revision,at:Date.now(),value};
       return value;
     })();
@@ -362,10 +371,12 @@ export async function openStore(config) {
       return {maps:values(x=>[x.map]),versions:values(x=>[x.modVersion]),bots:values(x=>x.participants.filter(p=>p.isBot).map(p=>p.profile)),styles:values(x=>x.participants.filter(p=>p.isBot).flatMap(p=>[p.style,...(p.styleTimeline||[]).map(x=>x.value)])),skills:values(x=>x.participants.filter(p=>p.isBot).flatMap(p=>[p.skill,...(p.skillTimeline||[]).map(x=>x.value)]))};
     });},
     async summary(query){
-      const filter=filters(query);
-      const summary=await readCache.get(JSON.stringify(['summary',filter]),async()=>{
+      const training=query.shape==='training';
+      const filter=filters(training?{...query,status:'completed'}:query);
+      if(training)filter['modes.training.initial']=true;
+      const summary=await readCache.get(JSON.stringify(['summary',training,filter]),async()=>{
         const rows=await analytics(summaryFields,filter);
-        return aggregateMatches(rows);
+        return aggregateMatches(training?rows.filter(m=>trainingSkill(m)!==null):rows);
       });
       if(!['human','bot'].includes(query.audience))return summary;
       const audience=players=>players.filter(p=>p.isBot===(query.audience==='bot'));

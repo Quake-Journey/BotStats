@@ -40,7 +40,8 @@ try{
    assert.equal(link.searchParams.get('awardPlayer'),h.name);assert.equal(link.searchParams.get('view'),'achievements');
   }
   if(mobile){
-   assert.equal(await page.locator('#kpis .note,#kpis .kpi-history,#kpis .kpi-killer,#kpis .win-balance').count(),0);
+   assert.equal(await page.locator('#kpis .note,#kpis .kpi-history,#kpis .kpi-killer').count(),0);
+   assert.equal(await page.locator('#kpis .win-balance').count(),2);
    for(const key of ['allMatches','humanWins','botWins'])assert.equal(await page.locator(`#kpis [data-kpi=${key}] .value`).textContent(),new Intl.NumberFormat(lang).format(home[key==='allMatches'?'matches':key]));
    assert.equal(requests.some(u=>u.includes('/api/online/version')),false);
    assert.ok(!((await page.locator('.compact-latest-meta').textContent()).includes('—')),'Latest duration supplied');

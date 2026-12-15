@@ -37,3 +37,13 @@ node --test test/progress-achievements.test.js test/achievements.test.js test/bo
 ```
 
 The optional `test/progress-store.test.js` uses local MongoDB only when `BOTSTATS_TEST_MONGO=1`. It owns the isolated `q2pro_botstats_test_progress_20261114` database and verifies concurrent activation, reopening, and catalog invalidation after saving a qualifying match. It does not delete the database automatically.
+
+## Training and maximum skill
+
+The second win bar uses human and bot wins at a fixed maximum skill, including human forfeits. Draws are outside the ratio. An absent Training field in a legacy recording is accepted for this bar. Known Training activity or a change of skill disqualifies the game.
+
+The training leaderboard and 70 training awards use the same selection in `src/training.js`. They require a completed game of known duration, a fixed bot skill of at most two thirds of the profile maximum, and Training confirmed on for the full match. The inclusive limits are 66 for Human-X, 166 for God-X and 133 for all other bots. Forfeits, incomplete games and missing settings do not qualify. Map and date filters apply to the leaderboard. Points are the existing victory awards for each side, without loss penalties. Sort by points, then wins, then name.
+
+The service creates its own `training-low-skill-2026-12` activation timestamp in the existing `achievement_sets` collection. Leave both sets intact when restoring backups. Past games supply progress. Only a new qualifying game crossing a threshold after activation unlocks a badge. Detailed counters require full match stats. The public catalog omits locked awards.
+
+Run `node --test test/training.test.js` for the threshold, eligibility and artwork checks. The integration test in `test/training-store.test.js` opts in with `BOTSTATS_TEST_MONGO=1` and uses a unique temporary database. Regenerate the SVG badges with `node tools/build-training-icons.mjs`.

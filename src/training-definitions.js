@@ -1,0 +1,87 @@
+// Thresholds are stable across releases. The original leaders were checked
+// against the full public match list before enabling these awards.
+export const TRAINING_SET_ID='training-low-skill-2026-12';
+const conditions={
+  ru:'Training включён весь матч. Постоянный скилл до 66 у Human-X, 166 у God-X и 133 у остальных. Только доигранные матчи без forfeit.',
+  en:'Training on throughout. Fixed skill up to 66 for Human-X, 166 for God-X and 133 for other bots. Completed games only, no forfeits.'
+};
+
+function badge(audience,metric,threshold,ru,en,rule,ruleEn){
+  const id='training-'+audience+'-'+metric.replace(':','-').toLowerCase();
+  return {id,audience,metric:'training:'+metric,threshold,revocable:false,name:{ru,en},
+    description:{ru:rule+' '+conditions.ru,en:ruleEn+' '+conditions.en},icon:'achievements/training/'+id+'.svg'};
+}
+const h=badge.bind(null,'human'),b=badge.bind(null,'bot');
+export const TRAINING_DEFINITIONS=[
+  h('games',50,'Пятьдесят раундов','Fifty Rounds','Сыграть 50 тренировочных матчей.','Play 50 practice games.'),
+  h('seconds',36000,'Десять часов в зале','Ten Hours In','Провести в тренировочных матчах суммарно 10 часов.','Spend a total of 10 hours in practice games.'),
+  h('days',10,'Режим дня','Daily Routine','Играть в 10 разных дней по Москве.','Play on 10 different dates in Moscow time.'),
+  h('maps',4,'Смена декораций','Change of Scenery','Потренироваться на четырёх разных картах.','Practise on four different maps.'),
+  h('rivals',6,'Спарринг-клуб','Sparring Club','Сыграть с шестью разными ботами.','Face six different bot profiles.'),
+  h('levels',7,'Шкала сложности','Difficulty Dial','Опробовать семь разных значений скилла бота в разных матчах.','Try seven distinct bot skill values across games.'),
+  h('long',30,'На полную катушку','Full Sessions','Доиграть 30 матчей по 10 минут или дольше.','Finish 30 games lasting at least 10 minutes each.'),
+  h('wins',25,'Отличник','Top of the Class','Одержать 25 побед.','Win 25 games.'),
+  h('longWins',20,'Второе дыхание','Second Wind','Выиграть 20 матчей длительностью от 10 минут.','Win 20 games lasting at least 10 minutes each.'),
+  h('overtime',10,'После звонка','After the Bell','Сыграть 10 матчей с овертаймом.','Play 10 games that go to overtime.'),
+  h('otWins',6,'Решающий урок','Decisive Lesson','Шесть раз победить в овертайме.','Win six games in overtime.'),
+  h('byOne',5,'Фраг в запасе','One to Spare','Выиграть пять матчей с перевесом ровно в один фраг.','Win five games by exactly one frag.'),
+  h('close',12,'На весах','In the Balance','Двенадцать раз закончить игру с разницей в один фраг независимо от победителя.','Finish 12 games one frag apart, win or lose.'),
+  h('big',8,'Перевыполнение','Extra Credit','Восемь раз победить с разницей от 10 фрагов.','Win eight games by at least 10 frags.'),
+  h('shutout',5,'Мелом на ноль','Chalk It Up','Пять раз победить со счётом от 5:0. У бота ровно ноль.','Win five games with at least five frags and the bot on exactly zero.'),
+  h('tough',15,'Пора повышать','Moving Up','Выиграть 15 матчей при скилле бота от 60% его максимума.','Win 15 games at 60% or more of the bot’s maximum skill.'),
+  h('sprint',4,'Перемена','Short Break','Выиграть четыре матча длительностью от двух до пяти минут включительно.','Win four games lasting two to five minutes inclusive.'),
+  h('clean',25,'Без помарок','No Eraser Needed','В 25 победных матчах набрать минимум по пять убийств без единого самоубийства.','Win 25 games with at least five kills and no suicides in each.'),
+  h('highScore',1,'Обмен ударами','Trading Blows','Выиграть матч, в котором бот набрал не меньше 10 фрагов.','Win a game in which the bot scored at least 10 frags.'),
+  h('win:q2dm1',20,'Хозяин Эджа','Edge Regular','Выиграть 20 матчей на q2dm1.','Win 20 games on q2dm1.'),
+  h('win:ztn2dm3',8,'Красный диплом','Graduating with Honours','Выиграть восемь матчей на ztn2dm3.','Win eight games on ztn2dm3.'),
+  h('win:q2duel5',3,'Пятый элемент','Fifth Element','Выиграть три матча на q2duel5.','Win three games on q2duel5.'),
+  h('win:q2duel1',3,'Первый класс','First Class','Выиграть три матча на q2duel1.','Win three games on q2duel1.'),
+  h('kills',250,'Четверть тысячи','Quarter Thousand','Набрать суммарно 250 убийств.','Accumulate 250 kills.'),
+  h('damage',100000,'Счётчик зашкалил','Off the Scale','Нанести ботам суммарно 100 000 урона.','Deal a total of 100,000 damage to bots.'),
+  h('fifteen',5,'Пятнашки','Fifteen Up','Сделать не менее 15 убийств в каждом из пяти матчей.','Make at least 15 kills in each of five games.'),
+  h('four',10,'Четыре стихии','Four Elements','В десяти матчах сделать хотя бы по одному убийству четырьмя видами оружия за игру.','Score a kill with each of four different weapons in 10 games.'),
+  h('three',6,'Три пары','Three Pairs','В шести матчах сделать минимум по два убийства каждым из трёх видов оружия.','Score two or more kills each with three different weapons in six games.'),
+  h('rail',60,'Ровная линия','Straight Line','Сделать суммарно 60 убийств рейлганом.','Get 60 railgun kills in total.'),
+  h('rocket',100,'Билет на орбиту','Orbital Ticket','Сделать суммарно 100 убийств ракетницей.','Get 100 rocket launcher kills in total.'),
+  h('chain',150,'До последней ленты','Last Belt','Сделать суммарно 150 убийств чейнганом.','Get 150 chaingun kills in total.'),
+  h('ssg',10,'Два ствола','Double Barrel','Сделать суммарно 10 убийств супершотганом.','Get 10 super shotgun kills in total.'),
+  h('hyper',10,'Неоновый след','Neon Trail','Сделать суммарно 10 убийств гипербластером.','Get 10 hyperblaster kills in total.'),
+  h('mg',5,'Короткими очередями','Short Bursts','Сделать суммарно пять убийств машинганом.','Get five machinegun kills in total.'),
+  h('gl',5,'От борта','Bank Shot','Сделать суммарно пять убийств гранатомётом.','Get five grenade launcher kills in total.'),
+  h('sg',3,'Одинарная порция','Single Serving','Сделать суммарно три убийства обычным шотганом.','Get three shotgun kills in total.'),
+  h('blaster',1,'Штатная комплектация','Standard Issue','Убить бота бластером.','Score a blaster kill.'),
+  h('precise',3,'Глазомер','Eye for Distance','В трёх матчах попасть минимум половиной выстрелов из рейлгана. От 15 выстрелов за матч.','Reach 50% railgun accuracy on at least 15 shots in each of three games.'),
+  h('pair',3,'Дальняя и ближняя','Two Ranges','В трёх матчах сделать минимум по три убийства рейлганом и ракетницей за игру.','Get at least three railgun kills and three rocket launcher kills in each of three games.'),
+  h('mega',150,'Сверх нормы','Over the Limit','Подобрать 150 мегахелсов.','Collect 150 Mega Healths.'),
+  h('red',175,'Красная коллекция','Seeing Red','Подобрать 175 красных бронежилетов.','Collect 175 Body Armors.'),
+  h('shards',1000,'По кусочкам','Piece by Piece','Собрать 1 000 осколков брони.','Collect 1,000 Armor Shards.'),
+  h('yellow',750,'Жёлтая майка','Yellow Jersey','Подобрать 750 жёлтых бронежилетов.','Collect 750 Combat Armors.'),
+  h('adrenaline',40,'Учащённый пульс','Pulse Racing','Взять адреналин 40 раз.','Collect Adrenaline 40 times.'),
+  h('packs',100,'Всё с собой','Packed and Ready','Собрать 100 рюкзаков с боеприпасами.','Collect 100 Ammo Packs.'),
+  h('wardrobe',15,'Гардероб','Wardrobe','В 15 матчах за одну игру собрать зелёную, жёлтую и красную броню.','Collect Jacket, Combat and Body Armor in the same game 15 times.'),
+  h('health',1200,'Дежурный врач','On Call','Собрать 1 200 аптечек на 10 или 25 здоровья.','Collect 1,200 health packs worth 10 or 25 health.'),
+  h('ammo',3000,'Оптовая закупка','Bulk Order','Собрать 3 000 пачек патронов суммарно. Считаются пули, дробь, ракеты, ячейки и слаги.','Collect 3,000 ammo boxes in total across bullets, shells, rockets, cells and slugs.'),
+  h('control',20,'По расписанию','Right on Time','Выиграть 20 игр, взяв в каждой от трёх мег и суммарно от пяти красных или жёлтых бронежилетов.','Win 20 games with three Mega Healths and five Body or Combat Armors combined in each.'),
+  h('kit',30,'Полный комплект','Full Kit','В каждом из 30 победных матчей взять рейлган, ракетницу и чейнган.','Pick up the railgun, rocket launcher and chaingun in each of 30 wins.'),
+
+  b('games',20,'Штатный тренер','Staff Coach','Провести 20 тренировочных матчей.','Play 20 practice games.'),
+  b('seconds',14400,'Длинная смена','Long Shift','Провести на тренировках суммарно четыре часа.','Spend a total of four hours in practice.'),
+  b('rivals',7,'Набор в секцию','Open Enrolment','Сыграть с семью разными никами людей.','Play against seven distinct human nicknames.'),
+  b('days',12,'Табель посещений','Attendance Register','Играть в 12 разных дней по Москве.','Play on 12 different dates in Moscow time.'),
+  b('wins',10,'Строгий наставник','Strict Mentor','Выиграть 10 тренировочных матчей.','Win 10 practice games.'),
+  b('byOne',5,'Почти получилось','So Close','Пять раз победить с перевесом ровно в один фраг.','Win by exactly one frag five times.'),
+  b('otWins',5,'Дополнительное занятие','Office Hours','Выиграть пять овертаймовых матчей.','Win five overtime games.'),
+  b('clean',12,'Исправный механизм','In Working Order','Выиграть 12 матчей с минимум пятью убийствами и без самоубийств в каждом.','Win 12 games with at least five kills and zero suicides in each.'),
+  b('shutout',5,'Закрытая сессия','Closed Session','Пять раз победить со счётом от 5:0. У человека ровно ноль.','Win five games with five or more frags and the human on exactly zero.'),
+  b('big',6,'На пересдачу','Resit Required','Шесть раз победить с перевесом от 10 фрагов.','Win six games by at least 10 frags.'),
+  b('rail',50,'Лазерная указка','Laser Pointer','Сделать суммарно 50 убийств рейлганом.','Get 50 railgun kills in total.'),
+  b('chain',50,'Вентилятор','Cooling Fan','Сделать суммарно 50 убийств чейнганом.','Get 50 chaingun kills in total.'),
+  b('rocket',30,'Реактивный инструктор','Jet Instructor','Сделать суммарно 30 убийств ракетницей.','Get 30 rocket launcher kills in total.'),
+  b('ssg',10,'Контактный урок','Hands-On Lesson','Сделать суммарно 10 убийств супершотганом.','Get 10 super shotgun kills in total.'),
+  b('three',4,'Многозадачность','Multitasking','В четырёх матчах сделать минимум по два убийства из каждого из трёх разных видов оружия.','Score at least two kills with each of three different weapons in four games.'),
+  b('bigDamage',5,'Нагрузочный тест','Stress Test','Нанести не менее 3 000 урона в каждом из пяти матчей.','Deal at least 3,000 damage in each of five games.'),
+  b('packs',30,'Складской робот','Warehouse Robot','Собрать 30 рюкзаков с боеприпасами.','Collect 30 Ammo Packs.'),
+  b('mega',80,'Запасная батарея','Spare Battery','Собрать 80 мегахелсов.','Collect 80 Mega Healths.'),
+  b('yellow',200,'Защитный кожух','Protective Casing','Собрать 200 жёлтых бронежилетов.','Collect 200 Combat Armors.'),
+  b('low',3,'На четверти мощности','Quarter Power','Трижды победить на скилле не выше четверти собственного максимума.','Win three games at no more than a quarter of your own maximum skill.')
+];

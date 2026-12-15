@@ -103,19 +103,22 @@ function forfeitLoss(p,m,compact=false){
   return lost?`<span class="badge forfeit participant-result" data-outcome="forfeit-loss"${compact?` title="${t('technicalLoss')}" aria-label="${t('technicalLoss')}"`: ''}>${compact?'forfeit':t('technicalLoss')}</span>`:'';
 }
 Object.assign(dict.ru,{
+  training:'Тренировки',trainingNote:'Training включён от начала до конца. Фиксированный скилл до 66 у Human-X, 166 у God-X и 133 у остальных. Считаем очки за победы в доигранных матчах без forfeit.',
   forfeitRanking:'Антирейтинг forfeit', forfeitRate:'Доля forfeit', finishedResults:'Матчи с результатом',
   ratedMatches:'Матчи в расчёте', normalMatches:'Завершённые матчи', draws:'Ничьи', completedWinRate:'Победы без forfeit, %',
   averageTotal:'Усреднённый рейтинг · 0–100', averagePoints:'Индекс 0–100', provisional:'Предварительная оценка', performanceGames:'Матчи в расчёте', botStrength:'Сила бота, ×', performanceDifference:'Средняя разница фрагов',
   forfeitsNote:'Доля forfeit = технические поражения / все матчи с известным результатом × 100%. Выше тот, кто чаще прерывает игры. При равной доле — у кого больше forfeit. Количество матчей показано рядом: 1 из 1 и 66 из 119 — разный опыт. Записи без результата и матчи со сменой бота не учитываются; фильтр результата здесь не применяется.'
 });
 Object.assign(dict.en,{
+  training:'Training',trainingNote:'Training on throughout. Fixed skill up to 66 for Human-X, 166 for God-X and 133 for other bots. Only wins in completed games count for points. No forfeits.',
   forfeitRanking:'Forfeit anti-ranking', forfeitRate:'Forfeit share', finishedResults:'Games with a result',
   ratedMatches:'Scored games', normalMatches:'Completed games', draws:'Draws', completedWinRate:'Wins excluding forfeits, %',
   averageTotal:'Average rating · 0–100', averagePoints:'Index 0–100', provisional:'Provisional estimate', performanceGames:'Rated games', botStrength:'Bot strength, ×', performanceDifference:'Average frag difference',
   forfeitsNote:'Forfeit share = forfeit losses / all games with a known result × 100%. A higher share ranks first; ties use the number of forfeits. Counts are shown alongside: 1 out of 1 and 66 out of 119 are different samples. Recordings without a result and games with a changed bot are excluded; the result filter does not apply here.'
 });
-const rankingMode=()=>['victory','average','forfeits','activity','maps'].includes(params.get('ranking'))?params.get('ranking'):'victory';
-function rankingChoices(){if(overviewMobile.matches)return `<label class="ranking-picker">${t('rating')}<select data-ranking-choice>${['victory','average','forfeits','activity','maps'].map(mode=>`<option value="${mode}" ${rankingMode()===mode?'selected':''}>${t(mode==='forfeits'?'forfeitRanking':mode)}</option>`).join('')}</select></label>`;return `<nav class="ranking-choices" aria-label="${t('rating')}">${['victory','average','forfeits','activity','maps'].map(mode=>`<a ${link({view:'rating',ranking:mode,page:null})} aria-current="${rankingMode()===mode?'page':'false'}">${t(mode==='forfeits'?'forfeitRanking':mode)}</a>`).join('')}</nav>`;}
+const rankingModes=['victory','average','training','forfeits','activity','maps'];
+const rankingMode=()=>rankingModes.includes(params.get('ranking'))?params.get('ranking'):'victory';
+function rankingChoices(){if(overviewMobile.matches)return `<label class="ranking-picker">${t('rating')}<select data-ranking-choice>${rankingModes.map(mode=>`<option value="${mode}" ${rankingMode()===mode?'selected':''}>${t(mode==='forfeits'?'forfeitRanking':mode)}</option>`).join('')}</select></label>`;return `<nav class="ranking-choices" aria-label="${t('rating')}">${rankingModes.map(mode=>`<a ${link({view:'rating',ranking:mode,page:null})} aria-current="${rankingMode()===mode?'page':'false'}">${t(mode==='forfeits'?'forfeitRanking':mode)}</a>`).join('')}</nav>`;}
 
 function ratingExplanation(bot,victory=false){const attrs=link({view:'about',match:null,profile:null,kind:null,page:null},{hash:bot?'#bot-wins':victory?'#duration':'#performance'});if(victory)return `<a class="button-link" ${attrs}>${t('aboutRating')} →</a>`;return (lang==='ru'?(bot?'Базовые очки ботов до поправки за режимы. На максимальном скилле: победа +0,1…+10; forfeit +0,05…+5. Награда растёт от 2 до 10 минут и умножается на долю скилла от собственного максимума. Поражение −0,01…−1.':'Индекс силы игры от 0 до 100, не процент побед и не сумма очков. Учитывает результаты против ботов и малое число игр. Forfeit — в отдельном антирейтинге.'):(bot?'Base bot points before mode adjustments. At maximum skill: win +0.1…+10; forfeit +0.05…+5. Rewards grow from 2 to 10 minutes and scale with skill relative to the bot’s own maximum. Loss −0.01…−1.':'Playing-strength index from 0 to 100, not a win percentage or accumulated points. It reflects results against bots with a small-sample adjustment. Forfeits have a separate anti-ranking.'))+` <a class="button-link" ${attrs}>${bot?(lang==='ru'?'Правила начисления ботам →':'Bot scoring rules →'):lang==='ru'?'Как рассчитывается оценка →':'How the estimate is calculated →'}</a>`;}
 
@@ -168,7 +171,7 @@ function badges(p){
 function listShell(){
   const trend=view==='dynamics',graphs=view==='charts';
   const optional=trend?'':field('overtime','overtimeFilter',`<select id="f-overtime" name="overtime"><option value="">${t('all')}</option><option value="1">${t('overtimeOnly')}</option></select>`)+select('skill','skill',[...(facets.skills||[]),'variable']);
-  const status=trend||graphs||view==='pickups'||(view==='rating'&&rankingMode()==='forfeits')?'':field('status','status',`<select id="f-status" name="status"><option value="">${t('all')}</option>${['completed','forfeit','interrupted'].map(s=>`<option value="${s}">${t(s)}</option>`).join('')}</select>`);
+  const status=trend||graphs||view==='pickups'||(view==='rating'&&['forfeits','training'].includes(rankingMode()))?'':field('status','status',`<select id="f-status" name="status"><option value="">${t('all')}</option>${['completed','forfeit','interrupted'].map(s=>`<option value="${s}">${t(s)}</option>`).join('')}</select>`);
   const advancedKeys=trend?['modVersion','from','to']:['skill','modVersion','status','from','to','overtime'];
   const mobileFilters=overviewMobile.matches,activeFilters=qfields.filter(k=>params.get(k)&&!(k==='period'&&params.get(k)==='all')).length;
   const filterStart=mobileFilters?`<details class="mobile-filters" ${params.get('filterPanel')==='1'?'open':''}><summary>${lang==='ru'?'Фильтры':'Filters'}${activeFilters?` <b>· ${activeFilters}</b>`:''}</summary>`:'',filterEnd=mobileFilters?'</details>':'';
@@ -206,16 +209,17 @@ function topKiller(s){
   const label=lang==='ru'?'Главный бот-убийца:':'Top bot killer:';
   return `<div class="kpi-killer"><span class="kpi-killer-heading"><span class="kpi-killer-label">${label}</span> ${bot?`<a class="kpi-killer-name" ${link({view:'bots',profile:bot.name,kind:'bot',match:null,achievement:null,awardPlayer:null,awardPage:null,page:null})} title="${lang==='ru'?'Побед над людьми':'Wins over humans'}: ${num(bot.wins)}">${esc(bot.name)}</a>`:'<span class="kpi-killer-name">—</span>'}</span>${bot?badges({isBot:true,profile:bot.name,name:bot.name}):''}</div>`;
 }
+const balancePair=s=>`<div class="win-balances">${winBalance(s,lang)}${winBalance(s,lang,true)}</div>`;
 function compactKpis(s){
   const metric=(key,value)=>`<div class="kpi-metric" data-kpi="${key}"><span class="label">${key==='gameTime'?(lang==='ru'?'Время, мин':'Time, min'):t(key)}</span><span class="value">${num(value)}</span></div>`;
-  return `<div class="kpi compact-kpi">${metric('allMatches',s.matches)}${metric('gameTime',s.minutes)}</div><div class="kpi compact-kpi">${metric('humanWins',s.humanWins)}${metric('botWins',s.botWins)}</div>`;
+  return `<div class="kpi compact-kpi">${metric('allMatches',s.matches)}${metric('gameTime',s.minutes)}</div><div class="kpi compact-kpi">${metric('humanWins',s.humanWins)}${metric('botWins',s.botWins)}</div>${balancePair(s)}`;
 }
 function compactLatest(m){
   const name=p=>`<a class="compact-latest-person ${p.isBot?'bot':'human'}" ${link({view:p.isBot?'bots':'players',profile:p.isBot?(p.profile||p.name):p.name,kind:p.isBot?'bot':'human',match:null,achievement:null,awardPlayer:null,awardPage:null})}>${esc(p.name)}</a>`;
   const seconds=m.durationSeconds??m.recordedSeconds;
   return `<div class="compact-latest-head"><b>${t('latest')}</b><span>${esc(m.map)}</span></div><div class="compact-latest-score">${name(m.participants[0])}<div><a class="score-link" ${link({view:'matches',match:m.id,profile:null,kind:null,achievement:null,awardPlayer:null,awardPage:null})} aria-label="${t('details')}">${score(m)} <span class="compact-latest-arrow">↗</span></a></div>${name(m.participants[1])}</div><div class="compact-latest-meta"><span>${esc(date(m.startedAt))}</span><span class="compact-latest-result">${resultBadge(m)}</span><span>${t('duration')}: ${seconds==null?'—':time(seconds)}</span></div>${modeBadges(m,lang)}`;
 }
-function kpis(s){if(overviewMobile.matches)return compactKpis(s);return [['allMatches',s.matches,`${s.fullStats} ${t('fullStats')}`],['gameTime',`${num(s.minutes)} <small>${t('minutes')}</small>`,t('rounds')],['humanWins',s.humanWins,lang==='ru'?'Включая победы в овертайме':'Including overtime wins'],['botWins',s.botWins,lang==='ru'?'Включая технические победы':'Including forfeit wins']].map(([label,val,note])=>`<div class="kpi" data-kpi="${label}"><span class="label">${t(label)}</span><span class="value">${typeof val==='number'?num(val):val}</span><span class="note">${esc(note)}</span>${overviewHistory(s,label,lang,link)}${label==='gameTime'?winBalance(s,lang):label==='allMatches'?topKiller(s):''}</div>`).join('');}
+function kpis(s){if(overviewMobile.matches)return compactKpis(s);return [['allMatches',s.matches,`${s.fullStats} ${t('fullStats')}`],['gameTime',`${num(s.minutes)} <small>${t('minutes')}</small>`,t('rounds')],['humanWins',s.humanWins,lang==='ru'?'Включая победы в овертайме':'Including overtime wins'],['botWins',s.botWins,lang==='ru'?'Включая технические победы':'Including forfeit wins']].map(([label,val,note])=>`<div class="kpi" data-kpi="${label}"><span class="label">${t(label)}</span><span class="value">${typeof val==='number'?num(val):val}</span><span class="note">${esc(note)}</span>${overviewHistory(s,label,lang,link)}${label==='gameTime'?balancePair(s):label==='allMatches'?topKiller(s):''}</div>`).join('');}
 function rankTable(rows,map=false,id=map?'maps':'rating'){
   if(rows.some(r=>!r.isBot)||(!rows.length&&view!=='bots'))return averageTable(rows,map,id);
   const data=rows.map((r,i)=>({...r,rank:id==='profile'?r.rank:i+1}));
@@ -258,18 +262,35 @@ function popularityTable(s){
     {key:'share',label:t('share'),value:r=>r.share,render:r=>num(r.share,1)+'%'}];
   return renderTable('popularity',columns,rows,{params,lang,defaultKey:'completedMatches'})+(!rows.length?`<div class="empty">${lang==='ru'?'Нет завершённых матчей без forfeit.':'No completed matches without forfeits.'}</div>`:'');
 }
+function trainingTable(rows,bot){
+  if(!rows.length)return '';
+  const columns=[
+    {key:'name',label:t(bot?'botType':'player'),text:true,value:r=>r.name,render:r=>`<span class="rank">${r.rank}</span><a ${link({view:bot?'bots':'players',profile:r.name,kind:bot?'bot':'human',match:null})}>${bot?botAvatar(r.name):''}${esc(r.name)}</a>${badges(r)}`},
+    {key:'victoryPoints',label:t('victoryPoints'),value:r=>r.victoryPoints,render:r=>`<b class="${bot?'negative':'positive'}">${num(r.victoryPoints,2)}</b>`},
+    {key:'matches',label:t('matches'),value:r=>r.matches},
+    {key:'wins',label:lang==='ru'?'Победы':'Wins',value:r=>r.wins},
+    {key:'losses',label:lang==='ru'?'Поражения':'Losses',value:r=>r.losses},
+    {key:'winRate',label:t('winRate'),value:r=>r.winRate,render:r=>num(r.winRate,1)+'%'},
+    {key:'duration',label:lang==='ru'?'Среднее время':'Avg. duration',value:r=>r.averageCompletedDurationSeconds,render:r=>time(Math.round(r.averageCompletedDurationSeconds))},
+    {key:'difference',label:t('averageDifference'),value:r=>r.averageFragDifference,render:r=>num(r.averageFragDifference,1)}
+  ];
+  return renderTable(bot?'training_bots':'training_humans',columns,rows.map((r,i)=>({...r,rank:i+1})),{params,lang,defaultKey:'victoryPoints'});
+}
 function ratingLeaders(s){
-  const bot=view==='bots',mode=bot?'average':rankingMode();
-  const heading=`${bot?'':rankingChoices()}<div class="ranking-intro"><h2>${t(bot?'botRating':mode==='forfeits'?'forfeitRanking':mode)}</h2>${overviewMobile.matches?`<details class="rating-explanation" ${params.get('ratingInfo')==='1'?'open':''}><summary>${lang==='ru'?'Как считается рейтинг':'How the ranking works'}</summary><p>${bot?ratingExplanation(true):t(mode+'Note')}</p></details>`:`<p>${bot?ratingExplanation(true):t(mode+'Note')}</p>`}</div>`;
+  const training=view==='rating'&&rankingMode()==='training';
+  const bot=view==='bots'||(training&&params.get('trainingAudience')==='bot');
+  const mode=training?'training':bot?'average':rankingMode();
+  const heading=`${view==='bots'?'':rankingChoices()}<div class="ranking-intro"><h2>${t(view==='bots'?'botRating':mode==='forfeits'?'forfeitRanking':mode)}</h2>${overviewMobile.matches?`<details class="rating-explanation" ${params.get('ratingInfo')==='1'?'open':''}><summary>${lang==='ru'?'Как считается рейтинг':'How the ranking works'}</summary><p>${view==='bots'?ratingExplanation(true):t(mode+'Note')}</p></details>`:`<p>${view==='bots'?ratingExplanation(true):t(mode+'Note')}</p>`}</div>`;
   if(mode==='maps')return heading+popularityTable(s);
   const eligible=rows=>rankParticipants(rows.filter(p=>p.isBot===bot&&(mode!=='activity'||p.completedMatches>0)&&(mode!=='victory'||p.normalWins>0)&&(bot||mode!=='average'||p.performance?.value!=null)&&(mode!=='forfeits'||p.forfeits>0)),mode);
   const rows=eligible(s.players),id=bot?'rating_bots':'rating_'+mode;
-  const table=mode==='forfeits'?forfeitTable(rows,id):mode==='average'?rankTable(rows,false,id):victoryTable(rows,id,mode,s.asOf);
-  const note=mode==='victory'?ratingExplanation(false,true):mode==='average'?ratingExplanation(bot)+(bot?'<br>'+t('ratingNote'):''):'';
-  return heading+table+(mode==='victory'?unscoredWarning(rows):'')+(!rows.length?`<div class="empty">${mode==='victory'?(lang==='ru'?'В выбранных матчах нет побед человека.':'No human wins in the selected matches.'):mode==='activity'?(lang==='ru'?'Нет завершённых матчей без forfeit.':'No completed matches without forfeits.'):t('empty')}</div>`:'')+`<p class="footnote">${note}</p><div class="map-leaders">${s.byMap.map(m=>{
+  const tabs=training?`<nav class="ranking-choices training-audience" aria-label="${t('training')}">${['human','bot'].map(kind=>`<a ${link({view:'rating',ranking:'training',trainingAudience:kind,page:null,status:null})} aria-current="${bot===(kind==='bot')?'page':'false'}">${t(kind==='bot'?'bots':'players')}</a>`).join('')}</nav>`:'';
+  const table=training?trainingTable(rows,bot):mode==='forfeits'?forfeitTable(rows,id):mode==='average'?rankTable(rows,false,id):victoryTable(rows,id,mode,s.asOf);
+  const note=training?`<a class="button-link" ${link({view:'about',match:null,profile:null},{hash:'#training'})}>${t('aboutRating')} →</a>`:mode==='victory'?ratingExplanation(false,true):mode==='average'?ratingExplanation(bot)+(bot?'<br>'+t('ratingNote'):''):'';
+  return heading+tabs+table+(mode==='victory'?unscoredWarning(rows):'')+(!rows.length?`<div class="empty">${mode==='victory'?(lang==='ru'?'В выбранных матчах нет побед человека.':'No human wins in the selected matches.'):mode==='activity'?(lang==='ru'?'Нет завершённых матчей без forfeit.':'No completed matches without forfeits.'):t('empty')}</div>`:'')+`<p class="footnote">${note}</p><div class="map-leaders">${s.byMap.map(m=>{
     const leaders=eligible(m.players).filter(p=>bot||mode!=='average'||!p.performance.provisional).slice(0,3);if(!leaders.length)return '';
     const key=mode==='activity'?'completedMatches':mode==='forfeits'?'forfeitRate':mode==='average'?(bot?'points':'performance'):'victoryPoints';
-    return `<section class="map-leader"><a class="map-name ${esc(m.map)}" ${link({map:m.map,view:bot?'bots':'rating'})}>${esc(m.map)}</a><div class="map-leader-heading"><span>№</span><span>${t(bot?'botType':'human')}</span><span>${t(mode==='activity'?'matches':mode==='victory'?'victoryPoints':mode==='forfeits'?'forfeitRate':bot?'points':'averagePoints')}</span></div>${leaders.map((p,i)=>`<div><span class="rank">${i+1}</span><span class="leader-identity"><a ${link({profile:p.name,kind:bot?'bot':'human'})}>${bot?botAvatar(p.name):''}${esc(p.name)}</a>${badges(p)}</span><b>${mode==='activity'?num(p[key]):(key==='performance'?num(p.performance.value,2):pointNum(p[key]))+(mode==='forfeits'?'%':'')}</b></div>`).join('')}</section>`;
+    return `<section class="map-leader"><a class="map-name ${esc(m.map)}" ${link({map:m.map,view:bot&&!training?'bots':'rating'})}>${esc(m.map)}</a><div class="map-leader-heading"><span>№</span><span>${t(bot?'botType':'human')}</span><span>${t(mode==='activity'?'matches':mode==='victory'||training?'victoryPoints':mode==='forfeits'?'forfeitRate':bot?'points':'averagePoints')}</span></div>${leaders.map((p,i)=>`<div><span class="rank">${i+1}</span><span class="leader-identity"><a ${link({profile:p.name,kind:bot?'bot':'human'})}>${bot?botAvatar(p.name):''}${esc(p.name)}</a>${badges(p)}</span><b>${mode==='activity'?num(p[key]):(key==='performance'?num(p.performance.value,2):pointNum(p[key]))+(mode==='forfeits'?'%':'')}</b></div>`).join('')}</section>`;
   }).join('')}</div>`;
 }
 
@@ -409,7 +430,9 @@ async function refresh(prepare){
   }
   const request=++requestId,q=new URLSearchParams();
   for(const k of qfields)if(params.has(k))q.set(k,params.get(k));
-  if(view==='rating'&&rankingMode()==='forfeits')q.delete('status');
+  if(view==='rating'&&['forfeits','training'].includes(rankingMode()))q.delete('status');
+  const training=view==='rating'&&rankingMode()==='training';
+  if(training)q.set('shape','training');
   if(view==='players')q.set('playerSearch','1');
   if(defeatView()){
     q.set(view==='botdefeats'?'botDefeats':'humanDefeats','1');
@@ -430,7 +453,7 @@ async function refresh(prepare){
     }
     const [r,s,v]=await Promise.all([
       list?api('matches?shape=card&'+q):null,
-      !list&&!victims?api('summary?'+q+'&audience='+(view==='bots'?'bot':'human')+(view==='players'?'&shape=directory':'')):null,
+      !list&&!victims?api('summary?'+q+'&audience='+(view==='bots'||(training&&params.get('trainingAudience')==='bot')?'bot':'human')+(view==='players'?'&shape=directory':'')):null,
       victims?api('victims?'+q):null,
       prepare
     ]);

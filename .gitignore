@@ -39,6 +39,7 @@ tools/*
 !tools/check-public-tree.py
 !tools/generate-bot-awards.mjs
 !tools/build-progress-icons.mjs
+!tools/build-training-icons.mjs
 !tools/audit-progress-achievements.mjs
 
 # Python caches
